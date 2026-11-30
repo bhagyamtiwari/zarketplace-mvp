@@ -2,6 +2,16 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     {
+      "source": "/((?!api/|assets/|images/|.*\\..*).*)",
+      "has": [{ "type": "host", "value": "www.zarketplace.com" }],
+      "destination": "/api/maintenance"
+    },
+    {
+      "source": "/((?!api/|assets/|images/|.*\\..*).*)",
+      "has": [{ "type": "host", "value": "zarketplace.com" }],
+      "destination": "/api/maintenance"
+    },
+    {
       "source": "/item/:sku",
       "destination": "/api/item?sku=:sku"
     },
