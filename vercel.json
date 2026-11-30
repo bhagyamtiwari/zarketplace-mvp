@@ -1,5 +1,19 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "redirects": [
+    {
+      "source": "/",
+      "has": [{ "type": "host", "value": "www.zarketplace.com" }],
+      "destination": "/closed",
+      "permanent": false
+    },
+    {
+      "source": "/",
+      "has": [{ "type": "host", "value": "zarketplace.com" }],
+      "destination": "/closed",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     {
       "source": "/((?!api/|assets/|images/|.*\\..*).*)",

@@ -20,8 +20,17 @@
 // that can fail the way the thing it stands in for failed. Inter if the
 // browser already has it or Google Fonts answers, the system stack if not.
 //
-// Taking it down: delete the two maintenance rewrites at the top of
-// vercel.json's "rewrites" and deploy. Nothing else references this file.
+// Two entries in vercel.json point here, and both are needed. The rewrites
+// catch every route the app owns, but not "/": Vercel checks the filesystem
+// before it applies rewrites, and "/" is the one storefront path that matches
+// a real built file, index.html, so the rewrite never runs for it. The
+// redirects send "/" to /closed, which owns no file and so falls through to
+// the rewrite. 307, never 308, because a permanent redirect on the homepage
+// would sit in browser caches long after the shop reopened.
+//
+// Taking it down: delete the two "redirects" and the two maintenance entries
+// at the top of "rewrites" in vercel.json, then deploy. Nothing else
+// references this file.
 
 /** Roughly how long before a crawler should try again. One hour. */
 const RETRY_AFTER_SECONDS = 3600;
