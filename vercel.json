@@ -4,13 +4,13 @@
     {
       "source": "/",
       "has": [{ "type": "host", "value": "www.zarketplace.com" }],
-      "destination": "/closed",
+      "destination": "/down",
       "permanent": false
     },
     {
       "source": "/",
       "has": [{ "type": "host", "value": "zarketplace.com" }],
-      "destination": "/closed",
+      "destination": "/down",
       "permanent": false
     }
   ],
