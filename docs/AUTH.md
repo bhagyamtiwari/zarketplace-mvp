@@ -192,6 +192,17 @@ automatically.
      default 3600 is an hour-long window on a six-digit code.
    - **Authentication → Rate Limits → SMS messages**: set a per-hour ceiling
      you are willing to pay for.
+
+   **MSG91 side, and it fails silently.** The Authkey must have SMS sending
+   permission enabled on the MSG91 account. Without it the API still answers
+   `{"type":"success"}` with a request id, so the hook returns 200, Supabase
+   records the code as sent and the UI advances to the code box, while MSG91
+   drops the message afterwards and emails you about failure code 204. The
+   only hint in our own logs is a successful send and a user saying no text
+   arrived. When that happens, read **MSG91 → SMS → API Failed Logs** before
+   suspecting anything in this repo. Codes worth knowing: 204 permission not
+   enabled, 207 bad Authkey, 211 DLT template id missing, 301 no balance,
+   400 template id wrong or archived.
 1. **CAPTCHA.** **Authentication → Settings → Enable CAPTCHA protection**,
    provider **Turnstile**, and paste the Turnstile **secret** key. Create the
    widget at Cloudflare first, then put its **site** key in
