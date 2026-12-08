@@ -1137,14 +1137,21 @@ function WhatWeBuy() {
 // Men's and women's examples both, because "a good photo" is read against
 // whatever the vendor owns, and the men-only set quietly suggested we only
 // want menswear.
+//
+// Served from public/seller-photos as 800px jpgs. The originals were 1254px
+// PNGs at about 2 MB each, which is a fifth of the whole page budget spent on
+// three thumbnails that render at roughly 150px.
+//
+// The -w entries are the women's set, not shot yet. They are listed now so
+// that dropping the files in is the whole job.
 const PHOTO_EXAMPLES: Array<{ src: string; caption: string; good: boolean }> = [
-  { src: '/photo-good.jpg', caption: 'Flat, daylight, whole item in frame', good: true },
-  { src: '/photo-good-w.jpg', caption: 'Flat, daylight, whole item in frame', good: true },
-  { src: '/photo-bad-clutter.jpg', caption: 'Crumpled on a bed, dim yellow light', good: false },
-  { src: '/photo-bad-clutter-w.jpg', caption: 'Clutter in the frame', good: false },
-  { src: '/photo-bad-selfie.jpg', caption: 'Mirror selfie, feet in the frame', good: false },
-  { src: '/photo-bad-selfie-w.jpg', caption: 'Mirror selfie, feet in the frame', good: false },
-  { src: '/photo-bad-hanger.jpg', caption: 'Hanging twisted on a door', good: false },
+  { src: '/seller-photos/photo-good.jpg', caption: 'Flat, daylight, whole item in frame', good: true },
+  { src: '/seller-photos/photo-good-w.jpg', caption: 'Flat, daylight, whole item in frame', good: true },
+  { src: '/seller-photos/photo-bad-clutter.jpg', caption: 'Crumpled on a bed, dim yellow light', good: false },
+  { src: '/seller-photos/photo-bad-clutter-w.jpg', caption: 'Clutter in the frame', good: false },
+  { src: '/seller-photos/photo-bad-selfie.jpg', caption: 'Mirror selfie, feet in the frame', good: false },
+  { src: '/seller-photos/photo-bad-selfie-w.jpg', caption: 'Mirror selfie, feet in the frame', good: false },
+  { src: '/seller-photos/photo-bad-hanger.jpg', caption: 'Hanging twisted on a door', good: false },
 ];
 
 // "We will ask again", not "we will reject you". MODEL.md section 9 rejects
