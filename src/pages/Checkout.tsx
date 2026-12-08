@@ -194,7 +194,7 @@ function CheckoutInner() {
       // What the buyer typed wins, like every other field. This runs again
       // when the profile refreshes mid-purchase, and with the account email
       // first it quietly swapped a typed address back on screen.
-      email: prev.email || user.email || '',
+      email: prev.email || user.email || profile?.email || '',
       phone: prev.phone || profile?.phone || addr.phone || '',
       address: prev.address || addr.address || '',
       landmark: prev.landmark || addr.landmark || '',

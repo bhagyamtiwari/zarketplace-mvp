@@ -212,3 +212,35 @@
 .admin-dark video {
   filter: invert(1) hue-rotate(180deg);
 }
+
+/* Press feedback. BrandKit: "every button physically responds", hover 1.05 /
+   active 0.95. That figure is calibrated for an inline marketing CTA sitting
+   in open space; applied to a full-bleed form button it reads as the layout
+   flexing rather than the button responding, so wide buttons get a smaller
+   amount of the same gesture. Same easing, same idea, scaled to the control.
+
+   As classes rather than a blanket `button` rule: an icon-only close button
+   or a filter checkbox should not grow when pointed at. Opt in on things
+   that are actually buttons in the brand sense. */
+.press,
+.press-wide {
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.press:hover:not(:disabled) { transform: scale(1.05); }
+.press:active:not(:disabled) { transform: scale(0.95); }
+.press-wide:hover:not(:disabled) { transform: scale(1.02); }
+.press-wide:active:not(:disabled) { transform: scale(0.98); }
+
+/* BrandKit: respect prefers-reduced-motion. The feedback still happens, it
+   just stops moving: the colour change on hover and the focus ring carry it
+   instead, so nothing becomes unresponsive, only still. */
+@media (prefers-reduced-motion: reduce) {
+  .press,
+  .press-wide {
+    transition: none;
+  }
+  .press:hover, .press:active,
+  .press-wide:hover, .press-wide:active {
+    transform: none;
+  }
+}

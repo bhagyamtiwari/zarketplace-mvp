@@ -3,7 +3,9 @@ import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'r
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { Marketplace } from './pages/Marketplace';
+import { MotionConfig } from 'motion/react';
 import { AuthProvider } from './lib/auth';
+import { EASE, DUR } from './lib/motion';
 import { CartProvider } from './lib/cart';
 import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/react';
@@ -173,6 +175,12 @@ function AdminHostApp() {
     document.querySelector('meta[name="robots"]')?.setAttribute('content', 'noindex, nofollow');
   }, []);
   return (
+    // One place that gives every animation in the product BrandKit's
+    // signature easing, so a component has to opt out rather than remember
+    // to opt in. reducedMotion="user" is the accessibility half: with the OS
+    // setting on, Motion drops transforms and keeps opacity, which turns the
+    // whole site still without any component knowing about it.
+    <MotionConfig reducedMotion="user" transition={{ duration: DUR.entrance, ease: EASE }}>
     <Router>
       <AuthProvider>
       <CartProvider>
@@ -195,6 +203,7 @@ function AdminHostApp() {
       </CartProvider>
       </AuthProvider>
     </Router>
+    </MotionConfig>
   );
 }
 
@@ -229,6 +238,12 @@ function RoutePrefetch() {
 export default function App() {
   if (isAdminHost) return <AdminHostApp />;
   return (
+    // One place that gives every animation in the product BrandKit's
+    // signature easing, so a component has to opt out rather than remember
+    // to opt in. reducedMotion="user" is the accessibility half: with the OS
+    // setting on, Motion drops transforms and keeps opacity, which turns the
+    // whole site still without any component knowing about it.
+    <MotionConfig reducedMotion="user" transition={{ duration: DUR.entrance, ease: EASE }}>
     <Router>
       <AuthProvider>
       <CartProvider>
@@ -271,5 +286,6 @@ export default function App() {
       </AuthProvider>
       <ConsentedAnalytics />
     </Router>
+    </MotionConfig>
   );
 }

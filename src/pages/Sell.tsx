@@ -43,6 +43,9 @@ import { CATEGORY_SIZES } from '../lib/sizes';
 
 const slog = log('sell');
 
+// Standard, pragmatic email regex. Same one the auth modal uses.
+const EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+
 
 // Three lines instead of six ticks. One-item is its own rule, and accuracy
 // carries the photos and the answers given about condition, flaws and
@@ -368,11 +371,18 @@ function atMost<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
 
 export function SellInner({ initialStep = 0 }: { initialStep?: number } = {}) {
   const navigate = useNavigate();
-  const { user, profile } = useAuth();
+  const { user, profile, refreshProfile } = useAuth();
   const [loading, setLoading] = React.useState(false);
   const [submitted, setSubmitted] = React.useState(false);
   const [step, setStep] = React.useState(initialStep);
   const [stepError, setStepError] = React.useState<string | null>(null);
+  // An email is optional when you sign in, and required to send us an item:
+  // listings.seller_email is NOT NULL and every offer and payout message goes
+  // to it. Asked for here, at the one moment it is actually needed, rather
+  // than held over a sign-in that does not need it.
+  const [vendorEmail, setVendorEmail] = React.useState('');
+  const [needsEmail, setNeedsEmail] = React.useState(false);
+  const [savingEmail, setSavingEmail] = React.useState(false);
   // Set when "Get my offer" is pressed with a confirmation unticked: the
   // unticked ones are then marked as required, the way a required field is.
   const [showRequired, setShowRequired] = React.useState(false);
@@ -689,6 +699,11 @@ export function SellInner({ initialStep = 0 }: { initialStep?: number } = {}) {
   const handlePublish = async () => {
     setStepError(null);
     if (!user) { setStepError('Sign in first.'); return; }
+    if (!user.email && !profile?.email) {
+      setNeedsEmail(true);
+      setStepError('We need an email before you send this in. Our offer goes there.');
+      return;
+    }
     if (profile?.is_admin) { setStepError('Admin accounts cannot send items. Use a vendor account to test selling.'); return; }
 
     for (let s = 0; s <= 2; s++) {
@@ -742,7 +757,10 @@ export function SellInner({ initialStep = 0 }: { initialStep?: number } = {}) {
         image_url: uploadedUrls[0],
         image_urls: uploadedUrls,
         seller_id: user.id,
-        seller_email: user.email,
+        // A phone-first account has no auth email: the completion step put
+        // the address on the profile instead. listings.seller_email is NOT
+        // NULL and every vendor email goes to it.
+        seller_email: user.email ?? profile?.email,
         // Payout identity and pickup address are collected at first sale and
         // backfilled onto this row by submit_seller_payout_details(). For a
         // seller who already has them on file, they are copied in here so the
@@ -964,6 +982,61 @@ export function SellInner({ initialStep = 0 }: { initialStep?: number } = {}) {
             )}
           </motion.div>
         </AnimatePresence>
+
+        {needsEmail && (
+          <div className="mt-6 flex flex-col gap-2 border border-black/15 p-5">
+            <label htmlFor="vendor-email" className="text-[11px] font-black uppercase tracking-widest">
+              Your email
+            </label>
+            <div className="flex items-center border-b border-black/10 transition-colors focus-within:border-black">
+              <input
+                id="vendor-email"
+                type="email"
+                autoFocus
+                value={vendorEmail}
+                onChange={(e) => { setVendorEmail(e.target.value); setStepError(null); }}
+                placeholder="you@example.com"
+                autoComplete="email"
+                className="min-w-0 flex-1 py-2.5 text-sm font-bold focus:outline-none placeholder:font-normal placeholder:text-black/40"
+              />
+            </div>
+            <p className="text-[11px] font-normal leading-snug text-black/60">
+              We make you an offer in rupees, and it goes here. Payout updates
+              follow the same way.
+            </p>
+            <button
+              type="button"
+              disabled={savingEmail || !EMAIL_RE.test(vendorEmail.trim())}
+              onClick={async () => {
+                const address = vendorEmail.trim().toLowerCase();
+                setSavingEmail(true);
+                setStepError(null);
+                try {
+                  const { error } = await supabase
+                    .from('profiles')
+                    .update({ email: address })
+                    .eq('id', user!.id);
+                  if (error) {
+                    slog.warn('vendor email save failed', error);
+                    setStepError(
+                      error.code === '23505'
+                        ? 'That email is already on another zarketplace account.'
+                        : 'We could not save that. Please try again.',
+                    );
+                    return;
+                  }
+                  await refreshProfile();
+                  setNeedsEmail(false);
+                } finally {
+                  setSavingEmail(false);
+                }
+              }}
+              className="mt-1 flex items-center justify-center gap-3 bg-black px-6 py-3 text-[11px] font-black uppercase tracking-[0.3em] text-white hover:bg-zinc-800 disabled:opacity-40"
+            >
+              {savingEmail ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-label="Saving" /> : 'Save and continue'}
+            </button>
+          </div>
+        )}
 
         {stepError && (
           <p className={cn(ui.error, 'mt-6')}>{stepError}</p>

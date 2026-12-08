@@ -20,6 +20,8 @@ type Tag =
   | 'authmodal'
   | 'authcb'
   | 'phone-capture'
+  | 'phone-otp'
+  | 'captcha'
   | 'coverage'
   | 'resetpw'
   | 'navbar'

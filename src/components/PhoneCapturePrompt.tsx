@@ -1,145 +1,114 @@
-// One-time "add your number" prompt for accounts that arrived without one.
+// A verified number, required, for any signed-in account without one.
 //
-// Email/password signup has required a phone since 20260808000002. Google
-// OAuth never asks: Supabase creates the account straight from the Google
-// profile, so those users land with an email and nothing else. That gap
-// matters more than it looks, because login is moving to phone OTP - an
-// account with no number on file has nothing to log in with, and chasing each
-// one individually afterwards costs more the longer it is left.
+// Why it is a wall and not a nudge. Login is a code to your phone now. An
+// account with no verified number has nothing to sign in with the day its
+// password goes, and chasing those people individually costs more the longer
+// it is left. It was a dismissable prompt while a missing number was only
+// untidy; it is required now that it is the credential.
 //
-// Deliberately not a hard gate. The seller can dismiss it and keep browsing or
-// listing; it reappears next session while the number is still missing. A wall
-// in front of an account that already works would cost more sellers than the
-// missing number does.
+// Who sees it: any signed-in account with no auth.users.phone, which after
+// the 20261208000001 backfill is twelve accounts.
+//   - Nine share one of two numbers, so the backfill could not say who owned
+//     which and skipped all nine.
+//   - Three never gave a number at all.
+// The field is prefilled with whatever the profile already holds, so for most
+// of them this is one tap and one code.
+//
+// There is always a way out, and it is Sign out, not "later". That matters
+// for the nine: auth.users.phone is UNIQUE, so of the seven accounts sharing
+// one number, the first to verify takes it and the other six cannot. Walling
+// those six in with no exit and no explanation would be the worst version of
+// this screen, so a number already claimed says exactly that and offers the
+// door.
 
 import React from 'react';
-import { Phone, X, Loader2 } from 'lucide-react';
-import { useAuth, E164_RE } from '../lib/auth';
-import { supabase } from '../lib/supabase';
-import { log } from '../lib/log';
-
-const plog = log('phone-capture');
-
-// Dismissal is per-session, not permanent: the number is genuinely needed, so
-// closing it should mean "not now" rather than "never ask again".
-const DISMISS_KEY = 'zk_phone_prompt_dismissed';
+import { Phone, Check, Loader2 } from 'lucide-react';
+import { useAuth } from '../lib/auth';
+import { toNationalDigits } from '../lib/phone';
+import { PhoneOtpForm } from './PhoneOtpForm';
 
 export function PhoneCapturePrompt() {
-  const { user, profile, refreshProfile } = useAuth();
+  const { user, profile, refreshProfile, signOut } = useAuth();
 
-  const [dismissed, setDismissed] = React.useState(
-    () => sessionStorage.getItem(DISMISS_KEY) === '1',
-  );
-  const [dialCode, setDialCode] = React.useState('+91');
-  const [digits, setDigits] = React.useState('');
-  const [saving, setSaving] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
+  const [done, setDone] = React.useState(false);
+  const [signingOut, setSigningOut] = React.useState(false);
 
-  const e164 = `${dialCode}${digits}`;
-  const valid = E164_RE.test(e164);
+  // user.phone is auth.users.phone: set only by a verified code, and the one
+  // column phone login looks up. profile.phone is the app's own copy and may
+  // hold an unverified number from signup, which is why it cannot be the test.
+  //
+  // profile === null means "not loaded yet", not "nothing on file": acting on
+  // it during that window would flash this at every user on every load.
+  const unverified = !!user && !!profile && !user.phone;
+  if (!unverified) return null;
 
-  // profile === null means "not loaded yet", not "no phone": showing the
-  // prompt during that window would flash it at every user on every load.
-  const missing = !!user && !!profile && !profile.phone;
-  if (!missing || dismissed) return null;
-
-  const close = () => {
-    sessionStorage.setItem(DISMISS_KEY, '1');
-    setDismissed(true);
-  };
-
-  const save = async () => {
-    if (!valid || !user) return;
-    setSaving(true);
-    setError(null);
-    try {
-      const { error: err } = await supabase
-        .from('profiles')
-        .update({ phone: e164 })
-        .eq('id', user.id);
-      if (err) throw err;
-      await refreshProfile();
-      // No explicit close: refreshProfile makes `missing` false, and the
-      // component unmounts itself.
-    } catch (e: any) {
-      plog.error('phone save failed', e);
-      setError(e?.message || 'Could not save your number.');
-      setSaving(false);
-    }
+  const finish = async () => {
+    setDone(true);
+    await refreshProfile();
+    // The component unmounts itself once user.phone arrives with the session
+    // refresh. Nothing to close by hand.
   };
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-50 p-4 sm:p-6 flex justify-center">
-      <div className="relative w-full max-w-md border border-black bg-white p-6 shadow-[0_8px_40px_rgba(0,0,0,0.18)] flex flex-col gap-4">
-        <button
-          type="button"
-          onClick={close}
-          aria-label="Not now"
-          className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center ink-low hover:text-black"
-        >
-          <X className="h-4 w-4" />
-        </button>
+    <div
+      className="fixed inset-0 z-[110] flex items-center justify-center bg-black/70 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="phone-gate-title"
+    >
+      <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col gap-6 overflow-y-auto border border-black bg-white p-9">
+        {done ? (
+          <div className="flex items-center gap-3">
+            <Check className="h-5 w-5" aria-hidden="true" />
+            <div className="flex flex-col gap-1">
+              <h2 id="phone-gate-title" className="text-sm font-black uppercase tracking-[0.2em]">
+                Number verified
+              </h2>
+              <p className="text-[10px] font-bold uppercase leading-[1.9] tracking-widest ink-mid">
+                You can sign in with it from now on.
+              </p>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="flex flex-col gap-1.5">
+              <Phone className="h-4 w-4" aria-hidden="true" />
+              <h2 id="phone-gate-title" className="text-sm font-black uppercase tracking-[0.2em]">
+                Add your number
+              </h2>
+              <p className="text-xs font-normal leading-relaxed ink-mid">
+                Your account needs a verified mobile number. It is how you sign
+                in from now on, and how we reach you about an order.
+              </p>
+            </div>
 
-        <div className="flex flex-col gap-1.5 pr-8">
-          <h2 className="text-sm font-black uppercase tracking-[0.2em]">Add your number</h2>
-          <p className="text-[10px] font-bold uppercase tracking-widest leading-[1.9] ink-mid">
-            Your account has no phone number on file. We need one for delivery
-            updates and order problems, and it will be how you sign in once we
-            move to one-time passcodes. We do not send marketing texts.
-          </p>
-        </div>
+            <PhoneOtpForm
+              mode="link"
+              autoFocus={false}
+              initialDigits={toNationalDigits(profile?.phone ?? '') ?? ''}
+              onDone={() => { void finish(); }}
+            />
 
-        <div className="flex items-center border-b border-black/10 focus-within:border-black transition-colors">
-          <Phone className="mr-3 h-4 w-4 ink-low" />
-          <input
-            type="tel"
-            value={dialCode}
-            onChange={(e) => {
-              const v = e.target.value.replace(/[^\d+]/g, '');
-              setDialCode(v.startsWith('+') ? v.slice(0, 4) : `+${v}`.slice(0, 4));
-            }}
-            aria-label="Country code"
-            className="w-14 py-4 text-sm font-bold tracking-wider focus:outline-none"
-          />
-          <input
-            type="tel"
-            inputMode="numeric"
-            autoFocus
-            value={digits}
-            onChange={(e) => setDigits(e.target.value.replace(/\D/g, '').slice(0, 14))}
-            placeholder="98765 43210"
-            autoComplete="tel-national"
-            className="flex-1 py-4 text-sm font-bold tracking-wider focus:outline-none placeholder:text-xs placeholder:font-medium placeholder:uppercase placeholder:tracking-widest placeholder:text-black/25"
-          />
-        </div>
-
-        {digits && !valid && (
-          <p className="text-[9px] font-bold uppercase tracking-widest text-red-600">
-            Enter a valid phone number with its country code.
-          </p>
+            <div className="flex flex-col gap-2 border-t border-black/10 pt-4">
+              <p className="text-[10px] font-normal leading-relaxed ink-mid">
+                If this number is already on another zarketplace account, sign
+                in to that one instead. A number belongs to one account.
+              </p>
+              <button
+                type="button"
+                disabled={signingOut}
+                onClick={async () => {
+                  setSigningOut(true);
+                  try { await signOut(); } finally { setSigningOut(false); }
+                }}
+                className="press-wide flex items-center justify-center gap-2 border border-black/15 px-5 py-3.5 text-[10px] font-black uppercase tracking-[0.25em] ink-mid transition-colors hover:border-black hover:text-black disabled:opacity-50"
+              >
+                {signingOut ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : null}
+                Sign out
+              </button>
+            </div>
+          </>
         )}
-        {error && (
-          <p className="text-[9px] font-bold uppercase tracking-widest text-red-600">{error}</p>
-        )}
-
-        <div className="flex gap-3">
-          <button
-            type="button"
-            onClick={save}
-            disabled={!valid || saving}
-            className="flex flex-1 items-center justify-center gap-2 bg-black py-4 text-[10px] font-black uppercase tracking-[0.25em] text-white disabled:opacity-30"
-          >
-            {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-            Save number
-          </button>
-          <button
-            type="button"
-            onClick={close}
-            className="border border-black/15 px-5 py-4 text-[10px] font-black uppercase tracking-[0.25em] ink-mid hover:border-black hover:text-black"
-          >
-            Not now
-          </button>
-        </div>
       </div>
     </div>
   );

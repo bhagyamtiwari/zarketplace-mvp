@@ -1,32 +1,50 @@
-// Email + password only. No Google, no magic link.
-//  - Sign-in tab: email + password.
-//  - Sign-up tab: first name + surname, email, phone, password, confirm
-//    password. All required.
-// Passwords must be 10+ chars with a letter AND a digit.
+// One way in: your number, the code we text you, and that is the whole of it.
 //
-// Signup behavior is driven by Supabase's "Confirm email" project setting:
-//   - When ON  : signup creates the account but does not return a session.
-//                The user MUST click the verification link in their email
-//                before they can sign in. We show that instruction here.
-//   - When OFF : signup returns a session and we log the user in immediately;
-//                a verification link is still emailed for the badge.
-// We detect which mode is active via the `needsConfirmation` flag returned
-// from `signUpWithPassword` and branch the UX accordingly.
+// There is no "create account" and no "sign in" to choose between, because
+// from the outside they are the same act. You give your number; whether that
+// found an account or made one is ours to work out. Supabase cannot even tell
+// us which it was until the code comes back verified. A brand new account is
+// then asked for a name, and offered the chance to leave an email.
+//
+// Email and password stays, as a real option rather than a hidden one.
+// Everyone who already has an account made one that way, and taking their
+// way in away to make a point about passwords would be a cost paid entirely
+// by existing customers. So both work: a number and a code, or the email and
+// password you signed up with. What is gone is only the creating of new
+// passwords, because a new account now arrives through a code.
+//
+// The one thing an email account cannot keep doing is staying without a
+// number: PhoneCapturePrompt requires one, since an account with no verified
+// number has nothing to sign in with the day the password goes.
+//
+// Email is required on a new account. Not for sign-in, which is the number
+// and the code, but because a shop that cannot email you cannot send an
+// order confirmation, an invoice or an offer on something you sent us, and
+// listings.seller_email is NOT NULL besides. Asking once at the start costs
+// a field; not asking costs a support thread later, for every one of them.
+//
+// No new passwords. The code to the number is the credential, and a second,
+// weaker one next to it would add a reset flow, a thing to leak and a thing
+// to forget, in exchange for nothing a session cookie does not already do.
+// Password sign-in stays for the accounts that already have one: taking
+// their way in away to make a point would be a cost paid entirely by
+// existing customers.
 
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Mail, X, Loader2, Lock, Phone } from 'lucide-react';
-import { useAuth, E164_RE } from '../lib/auth';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import { Mail, X, Loader2, Lock, Check } from 'lucide-react';
+import { useAuth } from '../lib/auth';
+import { supabase } from '../lib/supabase';
+import { PhoneOtpForm } from './PhoneOtpForm';
 import { log } from '../lib/log';
+import { EASE, DUR, stepForward, CONFIRM_DWELL_MS, CONFIRM_DWELL_REDUCED_MS } from '../lib/motion';
 
 const mlog = log('authmodal');
 
 // Standard, pragmatic email regex.
 const EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
-// 10+ chars, at least one letter AND one digit.
-const PASSWORD_RE = /^(?=.*[A-Za-z])(?=.*\d).{10,}$/;
 
 interface AuthModalProps {
   open: boolean;
@@ -34,33 +52,27 @@ interface AuthModalProps {
   message?: string;
   redirectTo?: string;
   onSuccess?: () => void;
-  /** Sign in only, no account creation: the admin portal's gate. */
+  /** The admin portal's gate: email and password only, no phone. */
   signInOnly?: boolean;
 }
 
-type Mode = 'signin' | 'signup' | 'forgot';
+type Mode = 'phone' | 'verified' | 'details' | 'password' | 'forgot';
 
 export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signInOnly = false }: AuthModalProps) {
-  const { signInWithPassword, signUpWithPassword, sendPasswordReset } = useAuth();
+  const { signInWithPassword, sendPasswordReset, refreshProfile } = useAuth();
   const navigate = useNavigate();
+  const reduced = useReducedMotion();
   const succeed = React.useCallback(() => {
     onClose();
     if (onSuccess) onSuccess();
     if (redirectTo) navigate(redirectTo);
   }, [onClose, onSuccess, redirectTo, navigate]);
 
-  const [mode, setMode] = React.useState<Mode>(signInOnly ? 'signin' : 'signup');
+  const [mode, setMode] = React.useState<Mode>(signInOnly ? 'password' : 'phone');
   const [firstName, setFirstName] = React.useState('');
   const [lastName, setLastName] = React.useState('');
   const [email, setEmail] = React.useState('');
   const [password, setPassword] = React.useState('');
-  const [confirmPassword, setConfirmPassword] = React.useState('');
-  // Phone is required to create an account. There is no OTP and no SMS yet -
-  // DLT approval is still pending - but linking a number to an account after
-  // the fact means chasing that user individually, so we capture it now and
-  // switch the login method later.
-  const [dialCode, setDialCode] = React.useState('+91');
-  const [phoneDigits, setPhoneDigits] = React.useState('');
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
@@ -71,30 +83,12 @@ export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signI
       setLastName('');
       setEmail('');
       setPassword('');
-      setConfirmPassword('');
-      setDialCode('+91');
-      setPhoneDigits('');
       setError(null);
       setNotice(null);
       setLoading(false);
-      // Reopens on the free-account tab, which is what most people arriving here
-      // actually need. Switching to Sign in after a successful signup is
-      // handled separately and deliberately.
-      setMode(signInOnly ? 'signin' : 'signup');
+      setMode(signInOnly ? 'password' : 'phone');
     }
   }, [open, signInOnly]);
-
-  const emailValid = EMAIL_RE.test(email);
-  const passwordValid = mode === 'forgot' ? true : PASSWORD_RE.test(password);
-  const confirmValid = mode === 'signup' ? password === confirmPassword : true;
-  const e164 = `${dialCode}${phoneDigits}`;
-  const phoneValid = mode === 'signup' ? E164_RE.test(e164) : true;
-  const namesValid = mode === 'signup' ? firstName.trim().length > 0 && lastName.trim().length > 0 : true;
-  const canSubmit =
-    mode === 'forgot'
-      ? emailValid
-      : emailValid && passwordValid && confirmValid && phoneValid && namesValid
-        && (mode === 'signin' || confirmPassword.length > 0);
 
   const switchMode = (next: Mode) => {
     setMode(next);
@@ -102,46 +96,365 @@ export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signI
     setNotice(null);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  // After a code is verified. A returning customer is done. An account with
+  // no name on it has not been through the details step, which is the only
+  // reliable sign of a brand new one: a phone-first account arrives carrying
+  // nothing but its number.
+  //
+  // The code being right is the moment the whole flow turns on, and it used
+  // to pass in silence: the panel vanished and the page behind it changed.
+  // So it is said out loud now, and held for a beat before moving on.
+  //
+  // The beat runs *over* the profile lookup rather than after it, so in the
+  // normal case it costs nothing: by the time the confirmation has been on
+  // screen long enough to read, we already know where to go next. Only a
+  // slow lookup makes anyone wait, and then they are waiting on a screen
+  // that is telling them it worked.
+  const afterPhoneVerify = React.useCallback(async () => {
+    setMode('verified');
+    const dwell = reduced ? CONFIRM_DWELL_REDUCED_MS : CONFIRM_DWELL_MS;
+    const startedAt = Date.now();
+
+    let needsDetails = false;
+    try {
+      const { data } = await supabase.auth.getUser();
+      const { data: row } = await supabase
+        .from('profiles')
+        .select('full_name')
+        .eq('id', data.user?.id ?? '')
+        .maybeSingle();
+      // A name is the only reliable sign of an account that has been through
+      // this before: a phone-first account arrives carrying nothing but its
+      // number.
+      needsDetails = !(row?.full_name && row.full_name.trim());
+    } catch (err) {
+      // They are signed in either way; a failed read should not strand them.
+      mlog.warn('could not check the profile', err);
+      needsDetails = false;
+    }
+
+    const remaining = Math.max(0, dwell - (Date.now() - startedAt));
+    window.setTimeout(() => {
+      if (needsDetails) {
+        mlog('new account, asking for a name');
+        setMode('details');
+      } else {
+        succeed();
+      }
+    }, remaining);
+  }, [succeed, reduced]);
+
+  const saveDetails = React.useCallback(async () => {
+    const first = firstName.trim().replace(/\s+/g, ' ');
+    const last = lastName.trim().replace(/\s+/g, ' ');
+    const trimmedEmail = email.trim().toLowerCase();
+    if (!first || !last) { setError('Enter your first name and surname.'); return; }
+    if (!trimmedEmail) { setError('Enter your email address.'); return; }
+    if (!EMAIL_RE.test(trimmedEmail)) { setError('That email does not look right.'); return; }
+    setLoading(true);
+    setError(null);
+    try {
+      const { data } = await supabase.auth.getUser();
+      const id = data.user?.id;
+      if (!id) { setError('Your session expired. Please start again.'); return; }
+      const { error: err } = await supabase
+        .from('profiles')
+        .update({
+          full_name: `${first} ${last}`,
+          email: trimmedEmail,
+        })
+        .eq('id', id);
+      if (err) {
+        mlog.warn('details save failed', err);
+        setError(
+          err.code === '23505'
+            ? 'That email is already on another zarketplace account.'
+            : 'We could not save that. Please try again.',
+        );
+        return;
+      }
+      const { error: metaErr } = await supabase.auth.updateUser({
+        data: { first_name: first, last_name: last, full_name: `${first} ${last}` },
+      });
+      if (metaErr) mlog.warn('name metadata update failed', metaErr);
+      await refreshProfile();
+      succeed();
+    } finally {
+      setLoading(false);
+    }
+  }, [firstName, lastName, email, refreshProfile, succeed]);
+
+  const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setNotice(null);
-    if (mode === 'signup' && !namesValid) { setError('Enter your first name and surname.'); return; }
-    if (!emailValid) { setError('Enter a valid email address.'); return; }
-    if (mode !== 'forgot' && !passwordValid) { setError('Password must be 10+ characters and include a letter and a digit.'); return; }
-    if (mode === 'signup' && !confirmValid) { setError('Passwords do not match.'); return; }
-    if (mode === 'signup' && !phoneValid) { setError('Enter a valid phone number with its country code.'); return; }
-
+    const trimmed = email.trim().toLowerCase();
+    if (!EMAIL_RE.test(trimmed)) { setError('Enter a valid email address.'); return; }
     setLoading(true);
     try {
       if (mode === 'forgot') {
         const t = mlog.time('sendPasswordReset');
-        const { error: err } = await sendPasswordReset(email);
+        const { error: err } = await sendPasswordReset(trimmed);
         t.end({ error: err });
         if (err) setError(err);
-        else setNotice(`If an account exists for ${email}, a password reset link is on its way. Check your inbox.`);
-      } else if (mode === 'signin') {
+        else setNotice(`If an account exists for ${trimmed}, a password reset link is on its way. Check your inbox.`);
+      } else {
+        if (!password) { setError('Enter your password.'); return; }
         const t = mlog.time('signInWithPassword');
-        const { error: err } = await signInWithPassword(email, password);
+        const { error: err } = await signInWithPassword(trimmed, password);
         t.end({ error: err });
         if (err) setError(err);
         else succeed();
-      } else {
-        const t = mlog.time('signUpWithPassword');
-        const { error: err, needsConfirmation } = await signUpWithPassword(email, password, e164, firstName, lastName);
-        t.end({ error: err, needsConfirmation });
-        if (err) { setError(err); return; }
-        if (needsConfirmation) {
-          setMode('signin');
-          setNotice(`Account created. We sent a verification link to ${email}. Click the link in your inbox, then sign in here.`);
-        } else {
-          succeed();
-        }
       }
     } finally {
       setLoading(false);
     }
   };
+
+  const heading =
+    mode === 'details' ? 'Almost there'
+      : mode === 'forgot' ? 'Reset password'
+        : 'Sign in';
+
+  const subheading =
+    mode === 'details' ? 'Tell us who you are'
+      : mode === 'forgot' ? "Enter your email and we'll send you a reset link."
+        : mode === 'password' ? 'Sign in with your email and password'
+          : (message ?? 'Enter your number and we will text you a code');
+
+  const headingBlock = (
+    <div className="flex flex-col items-center gap-2.5 text-center">
+      <h2 className="text-2xl font-black uppercase tracking-tighter">{heading}</h2>
+      <p className="text-xs font-normal leading-relaxed text-black/60">{subheading}</p>
+    </div>
+  );
+
+  const termsLine = (
+    <p className="text-center text-[11px] font-normal leading-snug text-black">
+      By continuing you agree to the{' '}
+      <Link to="/terms" className="underline underline-offset-4 text-black">zarketplace terms</Link>.
+    </p>
+  );
+
+  const panel = (() => {
+    // The beat between proving who you are and being somewhere else.
+    // role="status" so it is announced rather than only seen: for a screen
+    // reader this moment was previously silent as well as invisible.
+    if (mode === 'verified') {
+      return (
+        <div
+          role="status"
+          className="flex flex-col items-center gap-5 px-8 py-20 text-center"
+        >
+          <motion.span
+            initial={{ scale: 0.7, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ duration: DUR.step, ease: EASE }}
+            className="flex h-14 w-14 items-center justify-center border border-black"
+          >
+            <Check className="h-7 w-7" aria-hidden="true" />
+          </motion.span>
+          <div className="flex flex-col gap-2">
+            <h2 className="text-2xl font-black uppercase tracking-tighter">Verified</h2>
+            <p className="text-xs font-normal leading-relaxed text-black/60">
+              Signing you in.
+            </p>
+          </div>
+        </div>
+      );
+    }
+
+    if (mode === 'phone') {
+      return (
+        <div className="flex flex-col gap-6 overflow-y-auto px-8 pt-10 pb-8">
+          {headingBlock}
+          <PhoneOtpForm
+            mode="login"
+            onDone={() => { void afterPhoneVerify(); }}
+            footer={
+              <div className="flex flex-col gap-3">
+                {termsLine}
+                <button
+                  type="button"
+                  onClick={() => switchMode('password')}
+                  className="press-wide border border-black/15 px-5 py-3.5 text-center text-[11px] font-black uppercase tracking-[0.2em] text-black transition-colors hover:border-black"
+                >
+                  Sign in with email and password
+                </button>
+              </div>
+            }
+          />
+        </div>
+      );
+    }
+
+    if (mode === 'details') {
+      return (
+        <form
+          onSubmit={(e) => { e.preventDefault(); void saveDetails(); }}
+          className="flex flex-col gap-6 overflow-y-auto px-8 pt-10 pb-8"
+        >
+          {headingBlock}
+          <div className="grid grid-cols-2 gap-4">
+            <div className="flex min-w-0 flex-col gap-1">
+              <label htmlFor="details-first" className="text-[11px] font-black uppercase tracking-widest">First name</label>
+              <div className="flex items-center border-b border-black/10 transition-colors focus-within:border-black">
+                <input
+                  id="details-first"
+                  autoFocus
+                  required
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
+                  placeholder="Aditya"
+                  autoComplete="given-name"
+                  autoCapitalize="words"
+                  className="min-w-0 flex-1 py-2.5 text-sm font-bold focus:outline-none placeholder:font-normal placeholder:text-black/40"
+                />
+              </div>
+            </div>
+            <div className="flex min-w-0 flex-col gap-1">
+              <label htmlFor="details-last" className="text-[11px] font-black uppercase tracking-widest">Surname</label>
+              <div className="flex items-center border-b border-black/10 transition-colors focus-within:border-black">
+                <input
+                  id="details-last"
+                  required
+                  value={lastName}
+                  onChange={(e) => setLastName(e.target.value)}
+                  placeholder="Kumar"
+                  autoComplete="family-name"
+                  autoCapitalize="words"
+                  className="min-w-0 flex-1 py-2.5 text-sm font-bold focus:outline-none placeholder:font-normal placeholder:text-black/40"
+                />
+              </div>
+            </div>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="details-email" className="text-[11px] font-black uppercase tracking-widest">Email</label>
+            <div className="flex items-center border-b border-black/10 transition-colors focus-within:border-black">
+              <Mail className="mr-3 h-4 w-4 text-black" aria-hidden="true" />
+              <input
+                id="details-email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                autoComplete="email"
+                className="min-w-0 flex-1 py-2.5 text-sm font-bold focus:outline-none placeholder:font-normal placeholder:text-black/40"
+              />
+            </div>
+            <p className="text-[11px] font-normal leading-relaxed text-black/60">
+              Your order confirmations, invoices and our offer on anything you
+              send us all go here. Updates reach your phone either way.
+            </p>
+          </div>
+          {error && <p className="text-sm font-semibold text-red-600">{error}</p>}
+          <button
+            type="submit"
+            disabled={loading}
+            className="press-wide mt-2 flex w-full items-center justify-center gap-3 bg-black py-4 text-xs font-black uppercase tracking-[0.4em] text-white transition-colors hover:bg-zinc-800 disabled:opacity-50"
+          >
+            {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+            {loading ? 'Saving' : 'Finish'}
+          </button>
+          {termsLine}
+        </form>
+      );
+    }
+
+    return (
+      <form onSubmit={handlePasswordSubmit} className="flex flex-col gap-6 overflow-y-auto px-8 pt-10 pb-8">
+        {headingBlock}
+
+        <div className="flex flex-col gap-1">
+          <label htmlFor="auth-email" className="text-[11px] font-black uppercase tracking-widest">Email</label>
+          <div className="flex items-center border-b border-black/10 transition-colors focus-within:border-black">
+            <Mail className="mr-3 h-4 w-4 text-black" aria-hidden="true" />
+            <input
+              id="auth-email"
+              type="email"
+              autoFocus
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              autoComplete="username"
+              className="min-w-0 flex-1 py-2.5 text-sm font-bold focus:outline-none placeholder:font-normal placeholder:text-black/40"
+            />
+          </div>
+        </div>
+
+        {mode === 'password' && (
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center justify-between">
+              <label htmlFor="auth-password" className="text-[11px] font-black uppercase tracking-widest">Password</label>
+              <button
+                type="button"
+                onClick={() => switchMode('forgot')}
+                className="text-[11px] font-bold uppercase tracking-widest text-black underline transition-colors hover:text-black/70"
+              >
+                Forgot password?
+              </button>
+            </div>
+            <div className="flex items-center border-b border-black/10 transition-colors focus-within:border-black">
+              <Lock className="mr-3 h-4 w-4 text-black" aria-hidden="true" />
+              <input
+                id="auth-password"
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={'••••••••••'}
+                autoComplete="current-password"
+                className="min-w-0 flex-1 py-2.5 text-sm font-bold focus:outline-none placeholder:font-normal placeholder:text-black/40"
+              />
+            </div>
+          </div>
+        )}
+
+        {error && <p className="text-sm font-semibold text-red-600">{error}</p>}
+        {notice && (
+          <p className="border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold leading-relaxed text-emerald-700">
+            {notice}
+          </p>
+        )}
+
+        <button
+          type="submit"
+          disabled={loading}
+          className="press-wide mt-2 flex w-full items-center justify-center gap-3 bg-black py-4 text-xs font-black uppercase tracking-[0.4em] text-white transition-colors hover:bg-zinc-800 disabled:opacity-50"
+        >
+          {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+          {loading
+            ? (mode === 'forgot' ? 'Sending' : 'Signing in')
+            : (mode === 'forgot' ? 'Send reset link' : 'Sign in')}
+        </button>
+
+        {mode === 'forgot' ? (
+          <button
+            type="button"
+            onClick={() => switchMode('password')}
+            className="press text-center text-[11px] font-bold uppercase tracking-widest text-black underline transition-colors hover:text-black/70"
+          >
+            Back to sign in
+          </button>
+        ) : (
+          // Offered on the admin gate too. It opens on email because the
+          // numbers on admin accounts are the shared ones the backfill had to
+          // skip, but once an admin has verified theirs a code is a better
+          // way in than a password, and nothing about being an admin makes
+          // that less true.
+          <button
+            type="button"
+            onClick={() => switchMode('phone')}
+            className="press text-center text-[11px] font-bold uppercase tracking-widest text-black underline transition-colors hover:text-black/70"
+          >
+            Sign in with your number instead
+          </button>
+        )}
+      </form>
+    );
+  })();
 
   const content = (
     <AnimatePresence>
@@ -150,252 +463,33 @@ export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signI
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[100] bg-black/60 flex items-center justify-center p-4"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4"
           onClick={onClose}
         >
           <motion.div
             initial={{ scale: 0.95, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.95, opacity: 0 }}
-            className="bg-white w-full max-w-md relative flex flex-col max-h-[calc(100dvh-2rem)]"
+            className="relative flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col bg-white"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Sits on the panel, not inside the scroll area, so it is reachable
-                at any window height. */}
+            {/* Sits on the panel, not inside the scroll area, so it is
+                reachable at any window height. */}
             <button
               onClick={onClose}
-              className="absolute top-4 right-4 z-10 text-black hover:text-black/60 transition-colors"
+              className="press absolute right-4 top-4 z-10 text-black transition-colors hover:text-black/60"
               aria-label="Close"
             >
               <X className="h-5 w-5" />
             </button>
-
-            {/* Compact on purpose: six fields on sign-up have to fit a phone
-                screen without the form becoming a scroll. Spacing is what was
-                cut; the type is unchanged. */}
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4 overflow-y-auto px-8 pt-8 pb-6">
-              <div className="flex flex-col items-center gap-1.5 text-center">
-                <h2 className="text-2xl font-black uppercase tracking-tighter">
-                  {mode === 'signup' ? 'Create free account' : mode === 'forgot' ? 'Reset Password' : 'Sign In'}
-                </h2>
-                {/* No line under the heading on sign-up: the heading says it. */}
-                {(message || mode !== 'signup') && (
-                  <p className="text-[11px] font-bold uppercase tracking-widest">
-                    {message ?? (mode === 'forgot'
-                      ? "Enter your email and we'll send you a reset link."
-                      : 'Sign in with your email and password')}
-                  </p>
-                )}
-              </div>
-
-              {mode !== 'forgot' && !signInOnly && (
-                <div className="grid grid-cols-2 gap-0 border border-black/10">
-                  <button
-                    type="button"
-                    onClick={() => switchMode('signup')}
-                    className={`px-2 py-2.5 text-[11px] font-black uppercase tracking-wider leading-tight transition-colors ${
-                      mode === 'signup' ? 'bg-black text-white' : 'bg-white text-black hover:bg-black/5'
-                    }`}
-                  >
-                    Create free account
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => switchMode('signin')}
-                    className={`px-2 py-2.5 text-[11px] font-black uppercase tracking-wider leading-tight transition-colors ${
-                      mode === 'signin' ? 'bg-black text-white' : 'bg-white text-black hover:bg-black/5'
-                    }`}
-                  >
-                    Sign In
-                  </button>
-                </div>
-              )}
-
-              {mode === 'signup' && (
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="flex min-w-0 flex-col gap-1">
-                    <label htmlFor="signup-first" className="text-[11px] font-black uppercase tracking-widest">First name</label>
-                    <div className="flex items-center border-b border-black/10 focus-within:border-black transition-colors">
-                      <input
-                        id="signup-first"
-                        autoFocus
-                        required
-                        value={firstName}
-                        onChange={(e) => setFirstName(e.target.value)}
-                        placeholder="Aditya"
-                        autoComplete="given-name"
-                        autoCapitalize="words"
-                        className="min-w-0 flex-1 py-2.5 text-sm font-bold focus:outline-none placeholder:font-normal placeholder:text-black/40"
-                      />
-                    </div>
-                  </div>
-                  <div className="flex min-w-0 flex-col gap-1">
-                    <label htmlFor="signup-last" className="text-[11px] font-black uppercase tracking-widest">Surname</label>
-                    <div className="flex items-center border-b border-black/10 focus-within:border-black transition-colors">
-                      <input
-                        id="signup-last"
-                        required
-                        value={lastName}
-                        onChange={(e) => setLastName(e.target.value)}
-                        placeholder="Kumar"
-                        autoComplete="family-name"
-                        autoCapitalize="words"
-                        className="min-w-0 flex-1 py-2.5 text-sm font-bold focus:outline-none placeholder:font-normal placeholder:text-black/40"
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              <div className="flex flex-col gap-1">
-                <label className="text-[11px] font-black uppercase tracking-widest">
-                  {mode === 'signin' ? 'Email or phone' : 'Email'}
-                </label>
-                <div className="flex items-center border-b border-black/10 focus-within:border-black transition-colors">
-                  <Mail className="h-4 w-4 text-black mr-3" />
-                  <input
-                    type={mode === 'signin' ? 'text' : 'email'}
-                    autoFocus={mode !== 'signup'}
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder={mode === 'signin' ? 'you@example.com or 98765 43210' : 'you@example.com'}
-                    autoComplete={mode === 'signin' ? 'username' : 'email'}
-                    className="flex-1 py-2.5 text-sm font-bold focus:outline-none placeholder:font-normal placeholder:text-black/40"
-                  />
-                </div>
-                {email && !emailValid && (
-                  <p className="text-xs font-semibold text-red-600">
-                    {mode === 'signin' && /^[+\d][\d\s-]{6,}$/.test(email.trim())
-                      ? 'We cannot sign you in by phone yet. Use the email you signed up with.'
-                      : 'Enter a valid email.'}
-                  </p>
-                )}
-              </div>
-
-              {mode === 'signup' && (
-                <div className="flex flex-col gap-1">
-                  <label className="text-[11px] font-black uppercase tracking-widest">Phone</label>
-                  <div className="flex items-center border-b border-black/10 focus-within:border-black transition-colors">
-                    <Phone className="h-4 w-4 text-black mr-3" />
-                    {/* Country code is its own field so a non-Indian number is
-                        still possible, but +91 is the answer for this market
-                        and nobody should have to pick it. */}
-                    <input
-                      type="tel"
-                      required
-                      value={dialCode}
-                      onChange={(e) => {
-                        const v = e.target.value.replace(/[^\d+]/g, '');
-                        setDialCode(v.startsWith('+') ? v.slice(0, 4) : `+${v}`.slice(0, 4));
-                      }}
-                      aria-label="Country code"
-                      className="w-14 py-2.5 text-sm font-bold focus:outline-none tracking-wider"
-                    />
-                    <input
-                      type="tel"
-                      required
-                      inputMode="numeric"
-                      value={phoneDigits}
-                      onChange={(e) => setPhoneDigits(e.target.value.replace(/\D/g, '').slice(0, 14))}
-                      placeholder="98765 43210"
-                      autoComplete="tel-national"
-                      className="flex-1 py-2.5 text-sm font-bold focus:outline-none tracking-wider placeholder:font-normal placeholder:text-black/40"
-                    />
-                  </div>
-                  {phoneDigits && !phoneValid && (
-                    <p className="text-xs font-semibold text-red-600">Enter a valid phone number.</p>
-                  )}
-                </div>
-              )}
-
-              {mode !== 'forgot' && (
-                <div className="flex flex-col gap-1">
-                  <div className="flex items-center justify-between">
-                    <label className="text-[11px] font-black uppercase tracking-widest">Password</label>
-                    {mode === 'signin' && (
-                      <button
-                        type="button"
-                        onClick={() => switchMode('forgot')}
-                        className="text-[11px] font-bold uppercase tracking-widest text-black hover:text-black/70 underline transition-colors"
-                      >
-                        Forgot password?
-                      </button>
-                    )}
-                  </div>
-                  <div className="flex items-center border-b border-black/10 focus-within:border-black transition-colors">
-                    <Lock className="h-4 w-4 text-black mr-3" />
-                    <input
-                      type="password"
-                      required
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder={mode === 'signup' ? 'At least 10 characters, a letter and a digit' : '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022'}
-                      autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-                      className="flex-1 py-2.5 text-sm font-bold focus:outline-none placeholder:font-normal placeholder:text-black/40"
-                    />
-                  </div>
-                  {mode === 'signup' && password && !passwordValid && (
-                    <p className="text-xs font-semibold text-red-600">
-                      10+ chars with a letter and a digit.
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {mode === 'signup' && (
-                <div className="flex flex-col gap-1">
-                  <label className="text-[11px] font-black uppercase tracking-widest">Confirm Password</label>
-                  <div className="flex items-center border-b border-black/10 focus-within:border-black transition-colors">
-                    <Lock className="h-4 w-4 text-black mr-3" />
-                    <input
-                      type="password"
-                      required
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      placeholder="Retype password"
-                      autoComplete="new-password"
-                      className="flex-1 py-2.5 text-sm font-bold focus:outline-none placeholder:font-normal placeholder:text-black/40"
-                    />
-                  </div>
-                  {confirmPassword && !confirmValid && (
-                    <p className="text-xs font-semibold text-red-600">Passwords do not match.</p>
-                  )}
-                </div>
-              )}
-
-              {error && (
-                <p className="text-sm font-semibold text-red-600">{error}</p>
-              )}
-              {notice && (
-                <p className="text-sm font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 p-3 leading-relaxed">
-                  {notice}
-                </p>
-              )}
-
-              <button
-                type="submit"
-                disabled={loading || !canSubmit}
-                className="mt-1 w-full bg-black py-3.5 text-xs font-black uppercase tracking-[0.4em] text-white hover:bg-zinc-800 disabled:opacity-50 flex items-center justify-center gap-3"
-              >
-                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : mode === 'signup' ? 'Create free account' : mode === 'forgot' ? 'Send Reset Link' : 'Sign In'}
-              </button>
-
-              {mode === 'forgot' ? (
-                <button
-                  type="button"
-                  onClick={() => switchMode('signin')}
-                  className="text-[11px] font-bold uppercase tracking-widest text-black hover:text-black/70 text-center underline transition-colors"
-                >
-                  Back to Sign In
-                </button>
-              ) : (
-                <p className="text-center text-[11px] font-normal leading-snug text-black">
-                  By continuing you agree to the{' '}
-                  <Link to="/terms" className="underline underline-offset-4 text-black">zarketplace terms</Link>.
-                </p>
-              )}
-            </form>
+            {/* mode="wait" so one step is gone before the next arrives:
+                crossfading two forms on top of each other is how a flow
+                starts to feel cheap. */}
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div key={mode} {...stepForward} className="flex min-h-0 flex-col">
+                {panel}
+              </motion.div>
+            </AnimatePresence>
           </motion.div>
         </motion.div>
       )}
