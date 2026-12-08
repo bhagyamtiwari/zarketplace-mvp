@@ -6,7 +6,7 @@
 // for days.
 //
 // Called by a trigger through pg_net the moment a submission lands, not by a
-// cron. See 20261208000001_cron_io_reduction.sql for why this codebase is now
+// cron. See 20261208100422_cron_io_reduction.sql for why this codebase is now
 // careful about anything that ticks when there is nothing to do.
 //
 // Authorization: the same shared secret dispatch-vendor-emails uses. There is

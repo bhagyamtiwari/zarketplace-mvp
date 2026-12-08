@@ -6,7 +6,7 @@
 --
 -- Deliberately trigger-driven and not another cron. The last thing this
 -- database needed was a second job ticking around the clock: see
--- 20261208000001_cron_io_reduction.sql, where a per-minute job that did
+-- 20261208100422_cron_io_reduction.sql, where a per-minute job that did
 -- nothing was most of what took the site down. This fires on an actual
 -- submission and costs exactly nothing in between.
 
