@@ -53,6 +53,12 @@ const OBJECTS = [
   "client_errors",
   // Sold items for /sold: grid columns only, no vendor key.
   "public_sold_listings",
+  // Our own alert queue for new submissions. It carries vendor_id and the
+  // item facts an operator needs in an inbox, so it is operator-only by
+  // construction: anon is revoked outright and the only policy is is_admin().
+  // Nothing outside the trigger that writes it and notify-ops that drains it
+  // has any business here.
+  "ops_notifications",
 ];
 
 /**
