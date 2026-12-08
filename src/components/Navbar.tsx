@@ -398,7 +398,7 @@ function AccountMenu({ offerIds, email, onSignOut }: { offerIds: string[]; email
           <div className="flex flex-col py-2">
             {ACCOUNT_LINKS.map((l) => (
               <Link key={l.to} role="menuitem" to={l.to}
-                className={cn('flex items-center justify-between px-5 py-2.5 text-sm hover:bg-zinc-100', pathname === l.to && 'font-bold')}>
+                className={cn('flex items-center justify-between px-5 py-3 text-sm hover:bg-zinc-100', pathname === l.to && 'font-bold')}>
                 {l.label}
                 {l.to === '/account/items' && offers > 0 && (
                   <span className="min-w-5 rounded-full bg-amber-400 px-1.5 text-center text-[11px] font-black">{offers}</span>
@@ -406,7 +406,7 @@ function AccountMenu({ offerIds, email, onSignOut }: { offerIds: string[]; email
               </Link>
             ))}
           </div>
-          <div className="flex flex-col gap-1 border-t border-black/10 px-5 py-3">
+          <div className="flex flex-col gap-1.5 border-t border-black/10 px-5 py-4">
             {email && <span className="truncate text-xs">Signed in as {email}</span>}
             <button type="button" role="menuitem" onClick={onSignOut} className="press self-start py-1 text-sm font-bold underline underline-offset-4">
               Sign out
