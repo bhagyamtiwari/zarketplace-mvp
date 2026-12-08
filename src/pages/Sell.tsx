@@ -1938,9 +1938,18 @@ function ConditionStep({
           <YesNo value={hasFlaws} onChange={setHasFlaws} />
         </div>
 
+        {/* A disclosure, not an entrance: DUR.step rather than the
+            MotionConfig default of DUR.entrance, which at 0.6s makes a field
+            you asked for feel slow to arrive. */}
         <AnimatePresence>
           {hasFlaws && (
-            <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden sm:order-last sm:col-span-2">
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: DUR.step, ease: EASE }}
+              className="overflow-hidden sm:order-last sm:col-span-2"
+            >
               <div className="flex flex-col gap-3">
                 <FieldLabel>Describe the flaw</FieldLabel>
                 <textarea value={flawsDescription} onChange={(e) => setFlawsDescription(e.target.value)} rows={3}
