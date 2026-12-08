@@ -8,10 +8,6 @@
 //
 // The SMS wording is fixed by India's DLT rules and lives in the MSG91
 // template, not here. Nothing in this file should ever set message text.
-//
-// This file is the source of what is deployed, but deploying is by hand
-// (a merge does not ship Supabase functions). Diff it against the live
-// version before you touch it.
 
 import { Webhook } from "https://esm.sh/standardwebhooks@1.0.0";
 
