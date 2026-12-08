@@ -114,9 +114,10 @@ only while the dashboard setting is off.
 3. The modal shows one thing: the number field, then the code. A new account
    is then asked for a first name and surname, with an **optional** email.
    Under it sits a quiet "Sign in with email instead" link for the stragglers.
-   The admin gate (`signInOnly`) opens straight on email and password, with no
-   phone field: the numbers on admin accounts are the shared ones the backfill
-   had to skip.
+   The admin gate (`signInOnly`) opens straight on email and password, because
+   the numbers on admin accounts are the shared ones the backfill had to skip,
+   but it offers the phone route too: once an admin has verified their number,
+   a code is a better way in than a password.
 4. A `profiles` row is auto-created on first sign-in (via the `trg_on_auth_user_created` trigger on `auth.users`).
 5. Any pre-existing `listings`/`orders` rows created with the same email get linked to the new profile (via the `trg_link_existing_records` trigger on `profiles`). See [Backfill behaviour](#backfill-behaviour).
 

@@ -374,7 +374,12 @@ export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signI
           >
             Back to sign in
           </button>
-        ) : signInOnly ? null : (
+        ) : (
+          // Offered on the admin gate too. It opens on email because the
+          // numbers on admin accounts are the shared ones the backfill had to
+          // skip, but once an admin has verified theirs a code is a better
+          // way in than a password, and nothing about being an admin makes
+          // that less true.
           <button
             type="button"
             onClick={() => switchMode('phone')}
