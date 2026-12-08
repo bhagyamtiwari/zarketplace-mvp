@@ -24,11 +24,13 @@
 // template changes, this copy must not go stale.
 
 import * as React from 'react';
+import { motion, AnimatePresence } from 'motion/react';
 import { Loader2, Phone, MessageSquare, Pencil } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { formatNational, sanitiseNationalInput, isValidIndianMobile, toE164, IN_DIAL_CODE } from '../lib/phone';
 import { RESEND_COOLDOWN_SECONDS } from '../lib/otpThrottle';
 import { log } from '../lib/log';
+import { stepForward } from '../lib/motion';
 
 const olog = log('phone-otp');
 
@@ -166,7 +168,7 @@ export function PhoneOtpForm({
         if (sent) void doVerify(code);
         else void doSend(false);
       }}
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-6"
     >
       <div className="flex flex-col gap-1">
         <label htmlFor="otp-phone" className="text-[11px] font-black uppercase tracking-widest">
@@ -203,7 +205,7 @@ export function PhoneOtpForm({
               type="button"
               onClick={editNumber}
               disabled={verifying}
-              className="flex items-center gap-1.5 py-2.5 pl-3 text-[11px] font-bold uppercase tracking-widest text-black underline transition-colors hover:text-black/70 disabled:opacity-50"
+              className="press flex items-center gap-1.5 py-2.5 pl-3 text-[11px] font-bold uppercase tracking-widest text-black underline transition-colors hover:text-black/70 disabled:opacity-50"
             >
               <Pencil className="h-3 w-3" aria-hidden="true" />
               Edit
@@ -211,7 +213,7 @@ export function PhoneOtpForm({
           )}
         </div>
         {!sent && (
-          <p id="otp-phone-help" className="text-[11px] font-normal leading-snug text-black/60">
+          <p id="otp-phone-help" className="text-[11px] font-normal leading-relaxed text-black/60">
             We will text you a 6-digit code. Indian mobile numbers only.
           </p>
         )}
@@ -222,8 +224,13 @@ export function PhoneOtpForm({
         )}
       </div>
 
+      <AnimatePresence initial={false}>
       {sent && (
-        <div className="flex flex-col gap-1">
+        <motion.div
+          key="code"
+          {...stepForward}
+          className="flex flex-col gap-1.5"
+        >
           <div className="flex items-baseline justify-between gap-3">
             <label htmlFor="otp-code" className="text-[11px] font-black uppercase tracking-widest">
               Code
@@ -232,7 +239,7 @@ export function PhoneOtpForm({
               type="button"
               disabled={busy || waiting}
               onClick={() => void doSend(true)}
-              className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-black underline transition-colors hover:text-black/70 disabled:no-underline disabled:opacity-50"
+              className="press flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-black underline transition-colors hover:text-black/70 disabled:no-underline disabled:opacity-50"
             >
               {sending ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : null}
               {waiting ? `Resend in ${cooldown}s` : 'Resend'}
@@ -263,27 +270,30 @@ export function PhoneOtpForm({
               className="min-w-0 flex-1 py-2.5 text-lg font-bold tracking-[0.5em] focus:outline-none placeholder:text-base placeholder:font-normal placeholder:tracking-[0.3em] placeholder:text-black/30 disabled:opacity-60"
             />
           </div>
-          <p className="text-[11px] font-normal leading-snug text-black/60">
+          <p className="text-[11px] font-normal leading-relaxed text-black/60">
             Sent to {IN_DIAL_CODE} {formatNational(digits)}. It can take a few seconds.
           </p>
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       {error && <p className="text-sm font-semibold text-red-600">{error}</p>}
       {notice && !error && <p className="text-sm font-semibold text-emerald-700">{notice}</p>}
 
+      {/* BrandKit: loading is a spinner plus a present-progressive label, and
+          a button never changes size while loading. The label stays put and
+          the spinner joins it; the button is full-width, so nothing moves. */}
       <button
         type="submit"
         disabled={busy || (sent ? code.length !== CODE_LENGTH : !phoneValid || waiting)}
-        className="mt-1 flex w-full items-center justify-center gap-3 bg-black py-3.5 text-xs font-black uppercase tracking-[0.4em] text-white hover:bg-zinc-800 disabled:opacity-50"
+        className="press-wide mt-2 flex w-full items-center justify-center gap-3 bg-black py-4 text-xs font-black uppercase tracking-[0.4em] text-white transition-colors hover:bg-zinc-800 disabled:opacity-50"
       >
-        {busy ? (
-          <Loader2 className="h-4 w-4 animate-spin" aria-label={sending ? 'Sending' : 'Checking'} />
-        ) : sent ? (
-          mode === 'link' ? 'Verify and save' : 'Continue'
-        ) : (
-          'Send code'
-        )}
+        {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+        {busy
+          ? (sending ? 'Sending' : 'Checking')
+          : sent
+            ? (mode === 'link' ? 'Verify and save' : 'Continue')
+            : 'Send code'}
       </button>
 
       {footer}

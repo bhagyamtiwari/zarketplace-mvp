@@ -56,7 +56,7 @@ export function PhoneCapturePrompt() {
       aria-modal="true"
       aria-labelledby="phone-gate-title"
     >
-      <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col gap-4 overflow-y-auto border border-black bg-white p-7">
+      <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col gap-6 overflow-y-auto border border-black bg-white p-9">
         {done ? (
           <div className="flex items-center gap-3">
             <Check className="h-5 w-5" aria-hidden="true" />
@@ -76,7 +76,7 @@ export function PhoneCapturePrompt() {
               <h2 id="phone-gate-title" className="text-sm font-black uppercase tracking-[0.2em]">
                 Add your number
               </h2>
-              <p className="text-[10px] font-bold uppercase leading-[1.9] tracking-widest ink-mid">
+              <p className="text-xs font-normal leading-relaxed ink-mid">
                 Your account needs a verified mobile number. It is how you sign
                 in from now on, and how we reach you about an order.
               </p>
@@ -101,7 +101,7 @@ export function PhoneCapturePrompt() {
                   setSigningOut(true);
                   try { await signOut(); } finally { setSigningOut(false); }
                 }}
-                className="flex items-center justify-center gap-2 border border-black/15 px-5 py-3 text-[10px] font-black uppercase tracking-[0.25em] ink-mid transition-colors hover:border-black hover:text-black disabled:opacity-50"
+                className="press-wide flex items-center justify-center gap-2 border border-black/15 px-5 py-3.5 text-[10px] font-black uppercase tracking-[0.25em] ink-mid transition-colors hover:border-black hover:text-black disabled:opacity-50"
               >
                 {signingOut ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : null}
                 Sign out

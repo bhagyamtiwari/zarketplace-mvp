@@ -17,20 +17,29 @@
 // number: PhoneCapturePrompt requires one, since an account with no verified
 // number has nothing to sign in with the day the password goes.
 //
-// Email is optional now. The one place it is genuinely required is listing an
-// item, because listings.seller_email is NOT NULL and every offer and payout
-// message goes to it, so Sell asks for it there rather than holding up a
-// sign-in for it.
+// Email is required on a new account. Not for sign-in, which is the number
+// and the code, but because a shop that cannot email you cannot send an
+// order confirmation, an invoice or an offer on something you sent us, and
+// listings.seller_email is NOT NULL besides. Asking once at the start costs
+// a field; not asking costs a support thread later, for every one of them.
+//
+// No new passwords. The code to the number is the credential, and a second,
+// weaker one next to it would add a reset flow, a thing to leak and a thing
+// to forget, in exchange for nothing a session cookie does not already do.
+// Password sign-in stays for the accounts that already have one: taking
+// their way in away to make a point would be a cost paid entirely by
+// existing customers.
 
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Mail, X, Loader2, Lock } from 'lucide-react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import { Mail, X, Loader2, Lock, Check } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { supabase } from '../lib/supabase';
 import { PhoneOtpForm } from './PhoneOtpForm';
 import { log } from '../lib/log';
+import { EASE, DUR, stepForward, CONFIRM_DWELL_MS, CONFIRM_DWELL_REDUCED_MS } from '../lib/motion';
 
 const mlog = log('authmodal');
 
@@ -47,11 +56,12 @@ interface AuthModalProps {
   signInOnly?: boolean;
 }
 
-type Mode = 'phone' | 'details' | 'password' | 'forgot';
+type Mode = 'phone' | 'verified' | 'details' | 'password' | 'forgot';
 
 export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signInOnly = false }: AuthModalProps) {
   const { signInWithPassword, sendPasswordReset, refreshProfile } = useAuth();
   const navigate = useNavigate();
+  const reduced = useReducedMotion();
   const succeed = React.useCallback(() => {
     onClose();
     if (onSuccess) onSuccess();
@@ -90,7 +100,22 @@ export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signI
   // no name on it has not been through the details step, which is the only
   // reliable sign of a brand new one: a phone-first account arrives carrying
   // nothing but its number.
+  //
+  // The code being right is the moment the whole flow turns on, and it used
+  // to pass in silence: the panel vanished and the page behind it changed.
+  // So it is said out loud now, and held for a beat before moving on.
+  //
+  // The beat runs *over* the profile lookup rather than after it, so in the
+  // normal case it costs nothing: by the time the confirmation has been on
+  // screen long enough to read, we already know where to go next. Only a
+  // slow lookup makes anyone wait, and then they are waiting on a screen
+  // that is telling them it worked.
   const afterPhoneVerify = React.useCallback(async () => {
+    setMode('verified');
+    const dwell = reduced ? CONFIRM_DWELL_REDUCED_MS : CONFIRM_DWELL_MS;
+    const startedAt = Date.now();
+
+    let needsDetails = false;
     try {
       const { data } = await supabase.auth.getUser();
       const { data: row } = await supabase
@@ -98,22 +123,34 @@ export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signI
         .select('full_name')
         .eq('id', data.user?.id ?? '')
         .maybeSingle();
-      if (row?.full_name && row.full_name.trim()) { succeed(); return; }
-      mlog('new account, asking for a name');
-      setMode('details');
+      // A name is the only reliable sign of an account that has been through
+      // this before: a phone-first account arrives carrying nothing but its
+      // number.
+      needsDetails = !(row?.full_name && row.full_name.trim());
     } catch (err) {
       // They are signed in either way; a failed read should not strand them.
       mlog.warn('could not check the profile', err);
-      succeed();
+      needsDetails = false;
     }
-  }, [succeed]);
+
+    const remaining = Math.max(0, dwell - (Date.now() - startedAt));
+    window.setTimeout(() => {
+      if (needsDetails) {
+        mlog('new account, asking for a name');
+        setMode('details');
+      } else {
+        succeed();
+      }
+    }, remaining);
+  }, [succeed, reduced]);
 
   const saveDetails = React.useCallback(async () => {
     const first = firstName.trim().replace(/\s+/g, ' ');
     const last = lastName.trim().replace(/\s+/g, ' ');
     const trimmedEmail = email.trim().toLowerCase();
     if (!first || !last) { setError('Enter your first name and surname.'); return; }
-    if (trimmedEmail && !EMAIL_RE.test(trimmedEmail)) { setError('That email does not look right. Leave it blank if you would rather not.'); return; }
+    if (!trimmedEmail) { setError('Enter your email address.'); return; }
+    if (!EMAIL_RE.test(trimmedEmail)) { setError('That email does not look right.'); return; }
     setLoading(true);
     setError(null);
     try {
@@ -124,9 +161,7 @@ export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signI
         .from('profiles')
         .update({
           full_name: `${first} ${last}`,
-          // Only written when given: an empty string here would look like an
-          // address we hold and never reach anyone.
-          ...(trimmedEmail ? { email: trimmedEmail } : {}),
+          email: trimmedEmail,
         })
         .eq('id', id);
       if (err) {
@@ -188,9 +223,9 @@ export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signI
           : (message ?? 'Enter your number and we will text you a code');
 
   const headingBlock = (
-    <div className="flex flex-col items-center gap-1.5 text-center">
+    <div className="flex flex-col items-center gap-2.5 text-center">
       <h2 className="text-2xl font-black uppercase tracking-tighter">{heading}</h2>
-      <p className="text-[11px] font-bold uppercase tracking-widest">{subheading}</p>
+      <p className="text-xs font-normal leading-relaxed text-black/60">{subheading}</p>
     </div>
   );
 
@@ -202,9 +237,36 @@ export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signI
   );
 
   const panel = (() => {
+    // The beat between proving who you are and being somewhere else.
+    // role="status" so it is announced rather than only seen: for a screen
+    // reader this moment was previously silent as well as invisible.
+    if (mode === 'verified') {
+      return (
+        <div
+          role="status"
+          className="flex flex-col items-center gap-5 px-8 py-20 text-center"
+        >
+          <motion.span
+            initial={{ scale: 0.7, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ duration: DUR.step, ease: EASE }}
+            className="flex h-14 w-14 items-center justify-center border border-black"
+          >
+            <Check className="h-7 w-7" aria-hidden="true" />
+          </motion.span>
+          <div className="flex flex-col gap-2">
+            <h2 className="text-2xl font-black uppercase tracking-tighter">Verified</h2>
+            <p className="text-xs font-normal leading-relaxed text-black/60">
+              Signing you in.
+            </p>
+          </div>
+        </div>
+      );
+    }
+
     if (mode === 'phone') {
       return (
-        <div className="flex flex-col gap-4 overflow-y-auto px-8 pt-8 pb-6">
+        <div className="flex flex-col gap-6 overflow-y-auto px-8 pt-10 pb-8">
           {headingBlock}
           <PhoneOtpForm
             mode="login"
@@ -215,7 +277,7 @@ export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signI
                 <button
                   type="button"
                   onClick={() => switchMode('password')}
-                  className="border border-black/15 px-5 py-3 text-center text-[11px] font-black uppercase tracking-[0.2em] text-black transition-colors hover:border-black"
+                  className="press-wide border border-black/15 px-5 py-3.5 text-center text-[11px] font-black uppercase tracking-[0.2em] text-black transition-colors hover:border-black"
                 >
                   Sign in with email and password
                 </button>
@@ -230,7 +292,7 @@ export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signI
       return (
         <form
           onSubmit={(e) => { e.preventDefault(); void saveDetails(); }}
-          className="flex flex-col gap-4 overflow-y-auto px-8 pt-8 pb-6"
+          className="flex flex-col gap-6 overflow-y-auto px-8 pt-10 pb-8"
         >
           {headingBlock}
           <div className="grid grid-cols-2 gap-4">
@@ -267,15 +329,13 @@ export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signI
             </div>
           </div>
           <div className="flex flex-col gap-1">
-            <div className="flex items-baseline justify-between gap-3">
-              <label htmlFor="details-email" className="text-[11px] font-black uppercase tracking-widest">Email</label>
-              <span className="text-[10px] font-bold uppercase tracking-widest text-black/40">Optional</span>
-            </div>
+            <label htmlFor="details-email" className="text-[11px] font-black uppercase tracking-widest">Email</label>
             <div className="flex items-center border-b border-black/10 transition-colors focus-within:border-black">
               <Mail className="mr-3 h-4 w-4 text-black" aria-hidden="true" />
               <input
                 id="details-email"
                 type="email"
+                required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
@@ -283,18 +343,19 @@ export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signI
                 className="min-w-0 flex-1 py-2.5 text-sm font-bold focus:outline-none placeholder:font-normal placeholder:text-black/40"
               />
             </div>
-            <p className="text-[11px] font-normal leading-snug text-black/60">
-              Order updates go to your phone either way. An email is how we
-              reach you about an offer on something you send us.
+            <p className="text-[11px] font-normal leading-relaxed text-black/60">
+              Your order confirmations, invoices and our offer on anything you
+              send us all go here. Updates reach your phone either way.
             </p>
           </div>
           {error && <p className="text-sm font-semibold text-red-600">{error}</p>}
           <button
             type="submit"
             disabled={loading}
-            className="mt-1 flex w-full items-center justify-center gap-3 bg-black py-3.5 text-xs font-black uppercase tracking-[0.4em] text-white hover:bg-zinc-800 disabled:opacity-50"
+            className="press-wide mt-2 flex w-full items-center justify-center gap-3 bg-black py-4 text-xs font-black uppercase tracking-[0.4em] text-white transition-colors hover:bg-zinc-800 disabled:opacity-50"
           >
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Saving" /> : 'Finish'}
+            {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+            {loading ? 'Saving' : 'Finish'}
           </button>
           {termsLine}
         </form>
@@ -302,7 +363,7 @@ export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signI
     }
 
     return (
-      <form onSubmit={handlePasswordSubmit} className="flex flex-col gap-4 overflow-y-auto px-8 pt-8 pb-6">
+      <form onSubmit={handlePasswordSubmit} className="flex flex-col gap-6 overflow-y-auto px-8 pt-10 pb-8">
         {headingBlock}
 
         <div className="flex flex-col gap-1">
@@ -361,16 +422,19 @@ export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signI
         <button
           type="submit"
           disabled={loading}
-          className="mt-1 flex w-full items-center justify-center gap-3 bg-black py-3.5 text-xs font-black uppercase tracking-[0.4em] text-white hover:bg-zinc-800 disabled:opacity-50"
+          className="press-wide mt-2 flex w-full items-center justify-center gap-3 bg-black py-4 text-xs font-black uppercase tracking-[0.4em] text-white transition-colors hover:bg-zinc-800 disabled:opacity-50"
         >
-          {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Working" /> : mode === 'forgot' ? 'Send reset link' : 'Sign in'}
+          {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+          {loading
+            ? (mode === 'forgot' ? 'Sending' : 'Signing in')
+            : (mode === 'forgot' ? 'Send reset link' : 'Sign in')}
         </button>
 
         {mode === 'forgot' ? (
           <button
             type="button"
             onClick={() => switchMode('password')}
-            className="text-center text-[11px] font-bold uppercase tracking-widest text-black underline transition-colors hover:text-black/70"
+            className="press text-center text-[11px] font-bold uppercase tracking-widest text-black underline transition-colors hover:text-black/70"
           >
             Back to sign in
           </button>
@@ -383,7 +447,7 @@ export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signI
           <button
             type="button"
             onClick={() => switchMode('phone')}
-            className="text-center text-[11px] font-bold uppercase tracking-widest text-black underline transition-colors hover:text-black/70"
+            className="press text-center text-[11px] font-bold uppercase tracking-widest text-black underline transition-colors hover:text-black/70"
           >
             Sign in with your number instead
           </button>
@@ -413,12 +477,19 @@ export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signI
                 reachable at any window height. */}
             <button
               onClick={onClose}
-              className="absolute right-4 top-4 z-10 text-black transition-colors hover:text-black/60"
+              className="press absolute right-4 top-4 z-10 text-black transition-colors hover:text-black/60"
               aria-label="Close"
             >
               <X className="h-5 w-5" />
             </button>
-            {panel}
+            {/* mode="wait" so one step is gone before the next arrives:
+                crossfading two forms on top of each other is how a flow
+                starts to feel cheap. */}
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div key={mode} {...stepForward} className="flex min-h-0 flex-col">
+                {panel}
+              </motion.div>
+            </AnimatePresence>
           </motion.div>
         </motion.div>
       )}
