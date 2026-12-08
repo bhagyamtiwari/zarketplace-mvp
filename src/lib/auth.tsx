@@ -18,11 +18,12 @@
 //               own account, which is how anyone the backfill skipped gets
 //               phone login.
 //   - Sign in:  signInWithPassword(email, password).
-//   - Sign up:  signUpWithPassword(email, password). If Supabase's "Confirm
-//               email" setting is ON, the user must click the emailed link
-//               (-> /auth/callback) before a session exists; otherwise they're
-//               logged in immediately. Either way a profile row is auto-created
-//               by the on_auth_user_created trigger in Postgres.
+//   - Sign up:  there is no separate one. A number with no account gets one
+//               from the same verifyOtp call that signs everyone else in, and
+//               the on_auth_user_created trigger makes the profile row.
+//               Nothing creates a password any more; signInWithPassword
+//               stays for the twelve accounts the backfill could not link
+//               and for the admin gate.
 //   - Reset:    sendPasswordReset(email) mails a link to /reset-password, where
 //               updatePassword(newPassword) sets the new password.
 
@@ -76,13 +77,6 @@ interface AuthContextValue {
   loading: boolean;
   emailVerified: boolean;
   signInWithPassword: (email: string, password: string) => Promise<{ error: string | null }>;
-  signUpWithPassword: (
-    email: string,
-    password: string,
-    phone: string,
-    firstName: string,
-    lastName: string,
-  ) => Promise<{ error: string | null; needsConfirmation: boolean }>;
   resendVerification: () => Promise<{ error: string | null }>;
   /** Sends a login code by SMS. `phone` may be in any shape a person types. */
   sendPhoneOtp: (phone: string) => Promise<OtpResult>;
@@ -207,50 +201,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (error) alog.warn('signInWithPassword error', error.message);
     else alog('signInWithPassword success');
     return { error: error ? describeAuthError(error, 'password').message : null };
-  }, []);
-
-  const signUpWithPassword = React.useCallback(async (email: string, password: string, phone: string, firstName: string, lastName: string) => {
-    const trimmed = email.trim().toLowerCase();
-    const first = firstName.trim().replace(/\s+/g, ' ');
-    const last = lastName.trim().replace(/\s+/g, ' ');
-    if (!first || !last) return { error: 'Please enter your first name and surname.', needsConfirmation: false };
-    if (!trimmed) return { error: 'Please enter your email.', needsConfirmation: false };
-    if (!password || password.length < 10)
-      return { error: 'Password must be at least 10 characters.', needsConfirmation: false };
-    if (!E164_RE.test(phone))
-      return { error: 'Enter a valid phone number.', needsConfirmation: false };
-    alog('signUpWithPassword called', { email: trimmed });
-    // The phone rides in user metadata rather than supabase.auth.signUp's own
-    // `phone` field: that one starts a phone-auth flow and wants to send an
-    // SMS, which we cannot do until DLT clears. The handle_new_user trigger
-    // copies it onto the profile. Deliberately not a second auth factor yet -
-    // this is data capture so a later updateUser({ phone }) linking step has
-    // something to link. full_name is copied onto the profile the same way;
-    // first_name stays in the metadata so a greeting never has to guess where
-    // a first name ends.
-    let captchaToken: string | undefined;
-    try {
-      captchaToken = await getCaptchaToken();
-    } catch (err) {
-      return { error: describeAuthError(err, 'password').message, needsConfirmation: false };
-    }
-    const { data, error } = await supabase.auth.signUp({
-      email: trimmed,
-      password,
-      options: {
-        emailRedirectTo: `${window.location.origin}/auth/callback`,
-        data: { phone, first_name: first, last_name: last, full_name: `${first} ${last}` },
-        captchaToken,
-      },
-    });
-    if (error) {
-      alog.warn('signUpWithPassword error', error.message);
-      return { error: describeAuthError(error, 'password').message, needsConfirmation: false };
-    }
-    // If email confirmations are ON, session is null until the user clicks the link.
-    const needsConfirmation = !data.session;
-    alog('signUpWithPassword success', { needsConfirmation });
-    return { error: null, needsConfirmation };
   }, []);
 
   const resendVerification = React.useCallback(async () => {
@@ -432,7 +382,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     loading,
     emailVerified,
     signInWithPassword,
-    signUpWithPassword,
     resendVerification,
     sendPhoneOtp,
     verifyPhoneOtp,

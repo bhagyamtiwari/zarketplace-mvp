@@ -1,22 +1,30 @@
-// The two-step phone login: number, then the code that arrives by SMS.
+// Signing in: a number, then the code texted to it, both on one screen.
 //
-// Used twice, which is why it takes a mode rather than being two components:
+// One flow, not two. There is no "create account" anywhere, because from the
+// outside there is no difference: you give your number, you type the code,
+// and whether that found an account or made one is our problem, not yours.
+// Supabase cannot even tell us which it was until the code is verified.
+//
+// The number stays on screen once the code is sent, with an Edit button
+// beside it. A mistyped digit is the single most likely reason a code never
+// arrives, and making someone navigate back a step to fix one is the kind of
+// small cruelty that loses the sign-in entirely.
+//
+// Used twice, which is why it takes a mode:
 //   - "login": not signed in. signInWithOtp, then verifyOtp type 'sms'.
-//   - "link":  signed in by email, putting a number on the account. The same
-//              two steps, but updateUser then verifyOtp type 'phone_change'.
+//   - "link":  signed in already, putting a number on the account.
+//              updateUser, then verifyOtp type 'phone_change'.
 //
-// Everything that costs money is behind a disabled button. The send button is
-// disabled while a request is in flight and for 30 seconds afterwards, the
-// CAPTCHA token is fetched before the request so a bot never reaches the SMS
-// hook, and a client-side ceiling (otpThrottle) stops a stuck finger running
-// up a bill before the server-side limits notice.
+// Everything that costs money sits behind a disabled button: a CAPTCHA token
+// is fetched before the request so a script never reaches the SMS hook, the
+// button is dead while a request is in flight, and a resend waits a minute.
 //
 // The SMS wording is fixed by DLT registration and lives in the send-sms edge
-// function. Nothing on this screen can change it, and nothing here should
-// quote it: if the template changes, this copy must not go stale.
+// function. Nothing here chooses it, and nothing here should quote it: if the
+// template changes, this copy must not go stale.
 
 import * as React from 'react';
-import { Loader2, Phone, MessageSquare, ArrowLeft } from 'lucide-react';
+import { Loader2, Phone, MessageSquare, Pencil } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { formatNational, sanitiseNationalInput, isValidIndianMobile, toE164, IN_DIAL_CODE } from '../lib/phone';
 import { RESEND_COOLDOWN_SECONDS } from '../lib/otpThrottle';
@@ -30,7 +38,7 @@ interface PhoneOtpFormProps {
   mode?: 'login' | 'link';
   /** Called once a session exists ("login") or the number is linked ("link"). */
   onDone: () => void;
-  /** Rendered under the code field, e.g. a link back to password sign-in. */
+  /** Rendered under the buttons, e.g. the terms line. */
   footer?: React.ReactNode;
   autoFocus?: boolean;
   /** Prefills the number field, e.g. with the unverified one on file. */
@@ -49,24 +57,30 @@ export function PhoneOtpForm({
   const send = mode === 'link' ? startPhoneLink : sendPhoneOtp;
   const verify = mode === 'link' ? confirmPhoneLink : verifyPhoneOtp;
 
-  const [step, setStep] = React.useState<'phone' | 'code'>('phone');
   const [digits, setDigits] = React.useState(() => sanitiseNationalInput(initialDigits));
   const [code, setCode] = React.useState('');
+  const [sent, setSent] = React.useState(false);
   const [sending, setSending] = React.useState(false);
   const [verifying, setVerifying] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
   const [cooldown, setCooldown] = React.useState(0);
+  // Which number the cooldown belongs to. A minute's wait is there to stop a
+  // second SMS to the same number; correcting a wrong number should not be
+  // made to serve that sentence. The per-number and per-device ceilings in
+  // otpThrottle still cap what a browser can spend either way.
+  const [cooldownFor, setCooldownFor] = React.useState<string | null>(null);
 
+  const phoneRef = React.useRef<HTMLInputElement>(null);
   const codeRef = React.useRef<HTMLInputElement>(null);
   // Guards the auto-submit so one code is never verified twice.
   const submittedCode = React.useRef<string | null>(null);
 
   const phoneValid = isValidIndianMobile(digits);
   const e164 = toE164(digits);
+  const waiting = cooldown > 0 && cooldownFor === e164;
+  const busy = sending || verifying;
 
-  // The resend countdown. One interval, cleared on unmount, so a closed modal
-  // leaves no timer behind.
   React.useEffect(() => {
     if (cooldown <= 0) return;
     const id = window.setInterval(() => setCooldown((c) => (c <= 1 ? 0 : c - 1)), 1000);
@@ -75,7 +89,7 @@ export function PhoneOtpForm({
 
   const doSend = React.useCallback(
     async (resend: boolean) => {
-      if (!phoneValid || sending || (resend && cooldown > 0)) return;
+      if (!phoneValid || busy || waiting) return;
       setSending(true);
       setError(null);
       setNotice(null);
@@ -85,25 +99,25 @@ export function PhoneOtpForm({
         t.end({ error: res.error });
         if (res.error) {
           setError(res.error);
-          // A number the server rejected: back to the field holding it.
-          if (res.restart) setStep('phone');
-          // Honour a server-stated wait even on a failed send, so a retry
-          // does not walk straight into the same rate limit.
-          if (res.retryAfter) setCooldown(res.retryAfter);
+          // A number the server rejected: unlock it so it can be corrected.
+          if (res.restart) { setSent(false); phoneRef.current?.focus(); }
+          // Honour a wait the server asked for, so a retry does not walk
+          // straight back into the same rate limit.
+          if (res.retryAfter) { setCooldown(res.retryAfter); setCooldownFor(e164); }
           return;
         }
         submittedCode.current = null;
         setCode('');
-        setStep('code');
+        setSent(true);
         setCooldown(RESEND_COOLDOWN_SECONDS);
-        if (resend) setNotice('A new code is on its way.');
-        // Focus the code field once it has rendered.
+        setCooldownFor(e164);
+        setNotice(resend ? 'A new code is on its way.' : null);
         window.setTimeout(() => codeRef.current?.focus(), 50);
       } finally {
         setSending(false);
       }
     },
-    [phoneValid, sending, cooldown, send, digits],
+    [phoneValid, busy, waiting, send, digits, e164],
   );
 
   const doVerify = React.useCallback(
@@ -121,11 +135,11 @@ export function PhoneOtpForm({
         t.end({ error: res.error });
         if (res.error) {
           setError(res.error);
-          if (res.restart) setStep('phone');
-          // Let them correct it: the same code may be retyped after a fix.
+          if (res.restart) { setSent(false); phoneRef.current?.focus(); }
+          // Let them try again: the same digits may be retyped after a fix.
           submittedCode.current = null;
           setCode('');
-          codeRef.current?.focus();
+          if (!res.restart) codeRef.current?.focus();
           return;
         }
         onDone();
@@ -136,154 +150,141 @@ export function PhoneOtpForm({
     [verifying, verify, digits, onDone],
   );
 
-  const busy = sending || verifying;
-
-  if (step === 'phone') {
-    return (
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void doSend(false);
-        }}
-        className="flex flex-col gap-4"
-      >
-        <div className="flex flex-col gap-1">
-          <label htmlFor="otp-phone" className="text-[11px] font-black uppercase tracking-widest">
-            Mobile number
-          </label>
-          <div className="flex items-center border-b border-black/10 focus-within:border-black transition-colors">
-            <Phone className="mr-3 h-4 w-4 text-black" aria-hidden="true" />
-            <span className="py-2.5 pr-2 text-sm font-bold tracking-wider">{IN_DIAL_CODE}</span>
-            <input
-              id="otp-phone"
-              type="tel"
-              inputMode="numeric"
-              autoComplete="tel-national"
-              autoFocus={autoFocus}
-              required
-              disabled={busy}
-              value={formatNational(digits)}
-              onChange={(e) => {
-                setDigits(sanitiseNationalInput(e.target.value));
-                setError(null);
-              }}
-              placeholder="98765 43210"
-              aria-describedby="otp-phone-help"
-              className="min-w-0 flex-1 py-2.5 text-sm font-bold tracking-wider focus:outline-none placeholder:font-normal placeholder:text-black/40 disabled:opacity-60"
-            />
-          </div>
-          <p id="otp-phone-help" className="text-[11px] font-normal leading-snug text-black/60">
-            We will text you a 6-digit code. Indian mobile numbers only.
-          </p>
-          {digits.length >= 10 && !phoneValid && (
-            <p className="text-xs font-semibold text-red-600">
-              That is not a valid Indian mobile number.
-            </p>
-          )}
-        </div>
-
-        {error && <p className="text-sm font-semibold text-red-600">{error}</p>}
-
-        <button
-          type="submit"
-          disabled={busy || !phoneValid}
-          className="mt-1 flex w-full items-center justify-center gap-3 bg-black py-3.5 text-xs font-black uppercase tracking-[0.4em] text-white hover:bg-zinc-800 disabled:opacity-50"
-        >
-          {sending ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Sending" /> : 'Send code'}
-        </button>
-
-        {footer}
-      </form>
-    );
-  }
+  const editNumber = () => {
+    setSent(false);
+    setCode('');
+    setError(null);
+    setNotice(null);
+    submittedCode.current = null;
+    window.setTimeout(() => phoneRef.current?.focus(), 20);
+  };
 
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        void doVerify(code);
+        if (sent) void doVerify(code);
+        else void doSend(false);
       }}
       className="flex flex-col gap-4"
     >
       <div className="flex flex-col gap-1">
-        <label htmlFor="otp-code" className="text-[11px] font-black uppercase tracking-widest">
-          Enter the code
+        <label htmlFor="otp-phone" className="text-[11px] font-black uppercase tracking-widest">
+          Mobile number
         </label>
-        <div className="flex items-center border-b border-black/10 focus-within:border-black transition-colors">
-          <MessageSquare className="mr-3 h-4 w-4 text-black" aria-hidden="true" />
+        <div className="flex items-center border-b border-black/10 transition-colors focus-within:border-black">
+          <Phone className="mr-3 h-4 w-4 text-black" aria-hidden="true" />
+          <span className="py-2.5 pr-2 text-sm font-bold tracking-wider">{IN_DIAL_CODE}</span>
           <input
-            id="otp-code"
-            ref={codeRef}
-            type="text"
+            id="otp-phone"
+            ref={phoneRef}
+            type="tel"
             inputMode="numeric"
-            // Lets iOS and Android offer the code straight from the SMS.
-            autoComplete="one-time-code"
-            maxLength={CODE_LENGTH}
+            autoComplete="tel-national"
+            autoFocus={autoFocus}
             required
-            disabled={verifying}
-            value={code}
+            // Locked once the code is on its way, so the number the code was
+            // sent to is still the number on screen.
+            readOnly={sent}
+            disabled={busy && !sent}
+            value={formatNational(digits)}
             onChange={(e) => {
-              const next = e.target.value.replace(/\D/g, '').slice(0, CODE_LENGTH);
-              setCode(next);
+              setDigits(sanitiseNationalInput(e.target.value));
               setError(null);
-              // Autofilled or fully typed: submit without making them press a
-              // button they cannot see the point of.
-              if (next.length === CODE_LENGTH) void doVerify(next);
             }}
-            placeholder="123456"
-            className="min-w-0 flex-1 py-2.5 text-lg font-bold tracking-[0.5em] focus:outline-none placeholder:text-base placeholder:font-normal placeholder:tracking-[0.3em] placeholder:text-black/30 disabled:opacity-60"
+            placeholder="98765 43210"
+            aria-describedby="otp-phone-help"
+            className={`min-w-0 flex-1 py-2.5 text-sm font-bold tracking-wider focus:outline-none placeholder:font-normal placeholder:text-black/40 disabled:opacity-60 ${
+              sent ? 'cursor-default' : ''
+            }`}
           />
+          {sent && (
+            <button
+              type="button"
+              onClick={editNumber}
+              disabled={verifying}
+              className="flex items-center gap-1.5 py-2.5 pl-3 text-[11px] font-bold uppercase tracking-widest text-black underline transition-colors hover:text-black/70 disabled:opacity-50"
+            >
+              <Pencil className="h-3 w-3" aria-hidden="true" />
+              Edit
+            </button>
+          )}
         </div>
-        <p className="text-[11px] font-normal leading-snug text-black/60">
-          Sent to {IN_DIAL_CODE} {formatNational(digits)}.
-        </p>
+        {!sent && (
+          <p id="otp-phone-help" className="text-[11px] font-normal leading-snug text-black/60">
+            We will text you a 6-digit code. Indian mobile numbers only.
+          </p>
+        )}
+        {!sent && digits.length >= 10 && !phoneValid && (
+          <p className="text-xs font-semibold text-red-600">
+            That is not a valid Indian mobile number.
+          </p>
+        )}
       </div>
+
+      {sent && (
+        <div className="flex flex-col gap-1">
+          <div className="flex items-baseline justify-between gap-3">
+            <label htmlFor="otp-code" className="text-[11px] font-black uppercase tracking-widest">
+              Code
+            </label>
+            <button
+              type="button"
+              disabled={busy || waiting}
+              onClick={() => void doSend(true)}
+              className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-black underline transition-colors hover:text-black/70 disabled:no-underline disabled:opacity-50"
+            >
+              {sending ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : null}
+              {waiting ? `Resend in ${cooldown}s` : 'Resend'}
+            </button>
+          </div>
+          <div className="flex items-center border-b border-black/10 transition-colors focus-within:border-black">
+            <MessageSquare className="mr-3 h-4 w-4 text-black" aria-hidden="true" />
+            <input
+              id="otp-code"
+              ref={codeRef}
+              type="text"
+              inputMode="numeric"
+              // Lets iOS and Android offer the code straight from the SMS.
+              autoComplete="one-time-code"
+              maxLength={CODE_LENGTH}
+              required
+              disabled={verifying}
+              value={code}
+              onChange={(e) => {
+                const next = e.target.value.replace(/\D/g, '').slice(0, CODE_LENGTH);
+                setCode(next);
+                setError(null);
+                // Autofilled or fully typed: submit without making them press
+                // a button they cannot see the point of.
+                if (next.length === CODE_LENGTH) void doVerify(next);
+              }}
+              placeholder="123456"
+              className="min-w-0 flex-1 py-2.5 text-lg font-bold tracking-[0.5em] focus:outline-none placeholder:text-base placeholder:font-normal placeholder:tracking-[0.3em] placeholder:text-black/30 disabled:opacity-60"
+            />
+          </div>
+          <p className="text-[11px] font-normal leading-snug text-black/60">
+            Sent to {IN_DIAL_CODE} {formatNational(digits)}. It can take a few seconds.
+          </p>
+        </div>
+      )}
 
       {error && <p className="text-sm font-semibold text-red-600">{error}</p>}
       {notice && !error && <p className="text-sm font-semibold text-emerald-700">{notice}</p>}
 
       <button
         type="submit"
-        disabled={verifying || code.length !== CODE_LENGTH}
+        disabled={busy || (sent ? code.length !== CODE_LENGTH : !phoneValid || waiting)}
         className="mt-1 flex w-full items-center justify-center gap-3 bg-black py-3.5 text-xs font-black uppercase tracking-[0.4em] text-white hover:bg-zinc-800 disabled:opacity-50"
       >
-        {verifying ? (
-          <Loader2 className="h-4 w-4 animate-spin" aria-label="Checking" />
-        ) : mode === 'link' ? (
-          'Verify and save'
+        {busy ? (
+          <Loader2 className="h-4 w-4 animate-spin" aria-label={sending ? 'Sending' : 'Checking'} />
+        ) : sent ? (
+          mode === 'link' ? 'Verify and save' : 'Continue'
         ) : (
-          'Sign in'
+          'Send code'
         )}
       </button>
-
-      <div className="flex items-center justify-between gap-3">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => {
-            setStep('phone');
-            setCode('');
-            setError(null);
-            setNotice(null);
-            submittedCode.current = null;
-          }}
-          className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-black underline transition-colors hover:text-black/70 disabled:opacity-50"
-        >
-          <ArrowLeft className="h-3 w-3" aria-hidden="true" />
-          Change number
-        </button>
-        <button
-          type="button"
-          disabled={busy || cooldown > 0}
-          onClick={() => void doSend(true)}
-          className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-black underline transition-colors hover:text-black/70 disabled:no-underline disabled:opacity-50"
-        >
-          {sending ? (
-            <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-          ) : null}
-          {cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend code'}
-        </button>
-      </div>
 
       {footer}
     </form>

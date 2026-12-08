@@ -1,18 +1,24 @@
 # Authentication - zarketplace MVP
 
-**Mode:** Phone OTP (primary) and email + password, both via Supabase Auth.
-No Google, no magic link.
+**Mode:** Phone OTP, via Supabase Auth. No Google, no magic link, and no
+account creation by password.
 **Roles:** every user is both a buyer AND a seller. Admin is a flag (`profiles.is_admin = true`).
 
-Passwords must be **10+ characters with at least one letter and one digit**
-(enforced client-side in `AuthModal.tsx`; Supabase enforces its own minimum too).
+**Nothing creates a password any more.** `signInWithPassword` survives for two
+deliberate cases: the admin gate, and the twelve accounts the backfill could
+not link (see below), reachable through a quiet "Sign in with email instead"
+link. Both can come out once those twelve have verified their numbers.
 
 ## Phone OTP
 
-The default way in. One flow serves sign-in and sign-up, because Supabase
-cannot tell us whether a number has an account until the code is verified.
+The only way in. One flow serves sign-in and sign-up, because from the
+outside they are the same act and Supabase cannot tell us which it was until
+the code is verified. There is no "create account" anywhere.
 
-1. `AuthModal` opens on the **Mobile** tab, which renders `PhoneOtpForm`.
+1. `AuthModal` renders `PhoneOtpForm`: the number and the code live on one
+   screen. Once the code is sent the number stays visible with an **Edit**
+   button beside it, because a mistyped digit is the likeliest reason a code
+   never arrives.
 2. The number is normalised to `+91XXXXXXXXXX` by `toE164` in `src/lib/phone.ts`.
    Everything a person might type ends up as one identical string, which
    matters because Supabase keys a phone identity on the exact text.
@@ -38,7 +44,9 @@ arrive as a stranger with no items and no orders.
 
 Two things close that gap:
 
-1. **The backfill**, `20261208000001_link_phone_identities.sql`. It repairs
+1. **The backfill**, `20261208000001_link_phone_identities.sql`, applied to
+   production on 2026-12-08 (90 accounts linked, 14 numbers repaired, 0
+   mismatches). It repairs
    the fourteen numbers that had a leading STD zero, then copies each
    unambiguous number onto `auth.users.phone` with `phone_confirmed_at` set.
    90 of 102 accounts. It deliberately skips the nine accounts sharing one of
@@ -55,19 +63,22 @@ Two things close that gap:
 from signup. `user.phone` is the verified one and the only one login uses.
 Never test one for the other.
 
-### Phone-first accounts have no email
+### Email is optional, and asked for where it is needed
 
-A number with no account gets one, and that account arrives with nothing but
-the number: no name, no email. `listings.seller_email` is `NOT NULL` and every
-vendor email goes to it, so such an account could not sell. `AuthModal` adds a
-required **complete** step after the first verify that collects a name and an
-email and writes them to `profiles`.
+A number with no account gets one, and that account arrives carrying nothing
+but the number. `AuthModal` then asks for a first name and surname, which are
+required, and an email, which is not.
 
-It writes `profiles.email`, not `auth.users.email`: `updateUser({ email })`
-only takes effect after a confirmation click, which would leave the account
-unable to sell in the meantime. So the places that need an address read
-`user.email ?? profile?.email` (Sell, Checkout, PayoutDetailsForm, Account,
-Navbar).
+The one place an email is genuinely required is listing an item:
+`listings.seller_email` is `NOT NULL`, and the offer and every payout message
+go to it. So `Sell` asks for it there, inline, at the moment it is needed,
+rather than holding up a sign-in that does not need it.
+
+What gets written is `profiles.email`, not `auth.users.email`:
+`updateUser({ email })` only takes effect after a confirmation click, which
+would leave the account unable to sell in the meantime. The places that need
+an address read `user.email ?? profile?.email` (Sell, Checkout,
+PayoutDetailsForm, Account, Navbar).
 
 ## Rate limiting and cost control
 
@@ -79,14 +90,16 @@ Every OTP is an SMS and every SMS costs money, so there are three layers:
 | SMS rate limits | Supabase Dashboard → Auth → Rate Limits | Bulk sends that get past a solved CAPTCHA |
 | Client ceiling | `src/lib/otpThrottle.ts` | A stuck retry loop or a leaning finger. localStorage, so bypassable: a courtesy brake, not a control. |
 
-Plus a 30-second resend cooldown, and every button disabled while a request is
-in flight.
+Plus a 60-second resend cooldown and every button disabled while a request is
+in flight. The cooldown follows the **number**, not the form: correcting a
+mistyped digit sends immediately, since making someone serve a minute for our
+typo would cost more sign-ins than it saves messages. The per-number and
+per-device ceilings still cap what one browser can spend.
 
 **Supabase's CAPTCHA setting is project-wide, not per-endpoint.** Switching it
 on makes *every* auth call require a token, password sign-in and password
 reset included. That is why `src/lib/captcha.ts` is wired into all of
-`signInWithPassword`, `signUpWithPassword`, `resend`,
-`resetPasswordForEmail` and `signInWithOtp`. Turning the dashboard setting on
+`signInWithPassword`, `resend`, `resetPasswordForEmail` and `signInWithOtp`. Turning the dashboard setting on
 without that would have locked the existing email users out.
 
 Only the Turnstile **site key** is in the frontend (`VITE_TURNSTILE_SITE_KEY`),
@@ -98,39 +111,20 @@ only while the dashboard setting is off.
 
 1. Anyone visits the site. Browse + product pages are public.
 2. To **sell**, **buy**, or open the **seller portal**, the user clicks **Sign In** in the navbar, which opens `AuthModal`.
-3. The modal has three tabs:
-   - **Mobile** - phone OTP (the default; see above).
-   - **Email** - email + password (`signInWithPassword`).
-   - **New account** - email + password + confirm password (`signUpWithPassword`).
-
-   The admin gate (`signInOnly`) opens on **Email** and shows no tabs: the
-   numbers on admin accounts are the shared ones the backfill had to skip.
-4. A `profiles` row is auto-created on first sign-up (via the `trg_on_auth_user_created` trigger on `auth.users`).
+3. The modal shows one thing: the number field, then the code. A new account
+   is then asked for a first name and surname, with an **optional** email.
+   Under it sits a quiet "Sign in with email instead" link for the stragglers.
+   The admin gate (`signInOnly`) opens straight on email and password, with no
+   phone field: the numbers on admin accounts are the shared ones the backfill
+   had to skip.
+4. A `profiles` row is auto-created on first sign-in (via the `trg_on_auth_user_created` trigger on `auth.users`).
 5. Any pre-existing `listings`/`orders` rows created with the same email get linked to the new profile (via the `trg_link_existing_records` trigger on `profiles`). See [Backfill behaviour](#backfill-behaviour).
 
-### Sign-up and email confirmation
+### Email confirmation
 
-Signup behaviour depends on Supabase's **Confirm email** project setting, and the
-app adapts automatically via the `needsConfirmation` flag returned by
-`signUpWithPassword` (`needsConfirmation = !data.session`):
-
-- **Confirm email ON** - signup creates the account but returns no session. The
-  user must click the verification link emailed to them before they can sign in.
-  The modal shows that instruction.
-- **Confirm email OFF** - signup returns a session and the user is logged in
-  immediately; a verification link is still emailed for the badge.
-
-The signup verification link redirects to `/auth/callback` (the `AuthCallback`
-page), which establishes the session and sends the user home. `resendVerification`
-re-sends that email if needed.
-
-> **Custom confirmation email:** a branded HTML template lives at
-> `supabase/templates/confirmation.html` and is wired into `supabase/config.toml`,
-> but it only takes effect via `supabase config push` / locally. For production it
-> must be pasted manually into **Supabase Dashboard → Authentication → Email
-> Templates → Confirm signup** - a blind config push would also touch unrelated
-> auth settings that show drift between local and prod. Not yet done; check before
-> doing it.
+Nothing signs up by email any more, so the confirm-email setting no longer
+gates anyone getting in. `/auth/callback` and `resendVerification` stay for
+the accounts that already exist.
 
 ### Forgot password
 
@@ -163,7 +157,7 @@ The reset flow (added after the original magic-link design, built from scratch):
 
 ## First-time admin setup
 
-Sign up once with the email you want to be admin, then run this SQL:
+Sign in once with the account you want to be admin, then run this SQL:
 
 ```sql
 UPDATE public.profiles SET is_admin = TRUE WHERE email = 'you@yourdomain.com';
@@ -214,7 +208,8 @@ automatically.
 ```ts
 const {
   user, profile, loading,
-  signInWithPassword, signUpWithPassword, resendVerification,
+  signInWithPassword, resendVerification,
+  sendPhoneOtp, verifyPhoneOtp, startPhoneLink, confirmPhoneLink,
   sendPasswordReset, updatePassword,
   signOut, refreshProfile,
 } = useAuth();

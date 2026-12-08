@@ -13,8 +13,13 @@
 
 const KEY = 'zk_otp_sends';
 
-/** Seconds the resend button stays disabled after a send. */
-export const RESEND_COOLDOWN_SECONDS = 30;
+/**
+ * Seconds the resend button stays disabled after a send. A minute, because
+ * the carrier leg alone can take twenty seconds and a resend before the first
+ * SMS lands buys a second message and no new information. Correcting the
+ * number is not made to wait: the cooldown follows the number, not the form.
+ */
+export const RESEND_COOLDOWN_SECONDS = 60;
 
 /** Most codes one number may be sent from this browser within the window. */
 const PER_NUMBER_LIMIT = 5;

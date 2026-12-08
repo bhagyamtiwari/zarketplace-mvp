@@ -6,6 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { describeAuthError, otpFailure } from '../src/lib/authErrors.ts';
+import { RESEND_COOLDOWN_SECONDS } from '../src/lib/otpThrottle.ts';
 
 const err = (code: string, message = '', status?: number) =>
   Object.assign(new Error(message), { code, status, name: 'AuthApiError' });
@@ -95,4 +96,10 @@ test('error copy carries no em dashes', () => {
       assert.ok(!message.includes('—'), `em dash in ${code}/${step}: ${message}`);
     }
   }
+});
+
+test('the resend cooldown is a minute, and lives in one place', () => {
+  // The copy on the button counts this down, and the form gates the resend on
+  // it. A second definition anywhere would drift from the one users see.
+  assert.equal(RESEND_COOLDOWN_SECONDS, 60);
 });
