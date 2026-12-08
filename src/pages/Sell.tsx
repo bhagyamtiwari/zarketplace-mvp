@@ -148,6 +148,52 @@ const PHOTO_SLOTS: Array<{ label: string; required: boolean; hint?: string }> = 
 ];
 const REQUIRED_PHOTOS = PHOTO_SLOTS.filter((p) => p.required).length;
 
+// MODEL.md section 9 is the rule we hold to: reject for a missing angle,
+// never for bad lighting. A phone photo in a bedroom is what a buyer wants to
+// see on used clothing, and consistency comes from processing at upload, not
+// from the vendor's camera.
+//
+// But three specific failures do make an item unsellable, and they are named
+// rather than implied. "Clean, well lit photos" means nothing to someone who
+// has never shot a garment; "no feet in the frame" is unmissable.
+const PHOTO_DONTS: string[] = [
+  'Shot on a cluttered floor or an unmade bed',
+  'Mirror selfies, especially with your feet in the frame',
+  'Yellow indoor light at night',
+];
+
+// What we are in the market for, said before the form rather than discovered
+// at the category dropdown three steps in. MODEL.md section 1: streetwear,
+// vintage and designer, mostly menswear, no ethnic wear.
+//
+// The gate belongs at the top because the alternative is worse for everyone:
+// a vendor spends six photo uploads on a kurti and we still spend an operator
+// review rejecting it.
+//
+// Deliberately not a hard allowlist in code. In thrift the margin sits in the
+// pieces nobody predicted, so this says what we want and leaves the reject to
+// a human.
+const WHAT_WE_BUY: string[] = [
+  'Branded and oversized t-shirts',
+  'Hoodies and sweatshirts',
+  'Jackets and outerwear',
+  'Branded pants, denim and cargos',
+  'Sneakers',
+  'Vintage and archival designer',
+];
+
+const WHAT_WE_DONT_BUY: string[] = [
+  'Ethnic and formal wear',
+  'Unbranded fast fashion',
+  'Replicas and first copies',
+  'Anything worn out or heavily damaged',
+];
+
+// Named, because "streetwear" is a word people read as whatever happens to be
+// in their own wardrobe.
+const BRANDS_WE_WANT =
+  "Nike, Adidas, Puma, Ralph Lauren, Carhartt, St\u00fcssy, Supreme, Levi's, Tommy Hilfiger, The North Face";
+
 // MODEL.md §8: "it didn't fit" is the biggest single cause of returns in used
 // clothing, and a tag size does not prevent it. A vintage L and a modern L are
 // different garments, so the listing carries the item measured flat instead.
@@ -175,6 +221,18 @@ const toCm = (value: string, unit: MeasureUnit): number | null => {
   // Rounded to a millimetre. A tape is not more precise than that, and a
   // listing reading 51.943 cm is false precision.
   return Math.round((unit === 'in' ? n * CM_PER_INCH : n) * 10) / 10;
+};
+
+// A rupee amount a vendor optionally volunteered. Blank, junk or negative all
+// become null rather than 0: "I paid nothing" and "I did not answer" are
+// different facts, and only one of them is worth anything to the pricing data
+// later. The ceiling matches the CHECK constraint on both columns, so a typo
+// is caught here with a usable field value instead of a Postgres error at
+// submit.
+const toAmount = (value: string): number | null => {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0 || n > 1000000) return null;
+  return value.trim() === '' ? null : Math.round(n);
 };
 // The drawing for each garment shape, keyed by category. The numbers printed on
 // each one match the step on the fields above, which is what lets the two be
@@ -394,6 +452,10 @@ export function SellInner({ initialStep = 0 }: { initialStep?: number } = {}) {
   // in here. Stored in centimetres either way (see toCm).
   const [unit, setUnit] = React.useState<MeasureUnit>('in');
   const [description, setDescription] = React.useState('');
+  // Optional and non-binding, both of them. See the note on the section in
+  // DetailsStep: these are context for us, never a number the vendor sets.
+  const [paidAmount, setPaidAmount] = React.useState('');
+  const [hopedAmount, setHopedAmount] = React.useState('');
 
   const [condition, setCondition] = React.useState('');
   const [hasFlaws, setHasFlaws] = React.useState<boolean | null>(null);
@@ -738,6 +800,11 @@ export function SellInner({ initialStep = 0 }: { initialStep?: number } = {}) {
         // "Authenticity: Confirmed" on the listing page, is ours to set in
         // the admin portal, and the database keeps it off for anyone else.
         vendor_confirms_authentic: confirmsAuthentic,
+        // Optional context, never a price. Blank stays null rather than
+        // becoming 0, because "I paid nothing" and "I did not answer" are
+        // different facts and only one of them is useful later.
+        vendor_paid_amount: toAmount(paidAmount),
+        vendor_hoped_amount: toAmount(hopedAmount),
         seller_declared_at: new Date().toISOString(),
         status: 'pending',
       }).select('id').single();
@@ -896,6 +963,8 @@ export function SellInner({ initialStep = 0 }: { initialStep?: number } = {}) {
                 sizeType={sizeType} setSizeType={setSizeType}
                 sizeDetail={sizeDetail} setSizeDetail={setSizeDetail}
                 description={description} setDescription={setDescription}
+                paidAmount={paidAmount} setPaidAmount={setPaidAmount}
+                hopedAmount={hopedAmount} setHopedAmount={setHopedAmount}
                 measurements={measurements} setMeasurements={setMeasurements}
                 unit={unit} setUnit={setUnit}
               />
@@ -1092,6 +1161,134 @@ function SelectBox({ value, onChange, disabled, children }: {
   );
 }
 
+// Two columns, named items, no hedging. Yes on the left, because the page is
+// recruiting a seller rather than scolding one.
+function WhatWeBuy() {
+  return (
+    <div className="flex flex-col gap-5 border-b border-black/10 pb-8">
+      <h2 className={ui.sectionTitle}>What we buy</h2>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-6">
+        <div className="flex flex-col gap-3">
+          <span className="text-[11px] font-black uppercase tracking-[0.3em]">Yes</span>
+          <ul className="flex flex-col gap-2">
+            {WHAT_WE_BUY.map((item) => (
+              <li key={item} className="flex gap-2.5 text-sm leading-snug">
+                <Check aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={3} />
+                {item}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="flex flex-col gap-3">
+          {/* black/60, not black/40. At 11px the lighter tint measures 2.85:1
+              against white and the contrast test wants 4.5:1, so the quieter
+              of the two columns still has to clear AA. The hierarchy is
+              carried by the black/60 items under it either way. */}
+          <span className="text-[11px] font-black uppercase tracking-[0.3em] text-black/60">
+            Not right now
+          </span>
+          <ul className="flex flex-col gap-2">
+            {WHAT_WE_DONT_BUY.map((item) => (
+              <li key={item} className="flex gap-2.5 text-sm leading-snug text-black/60">
+                <X aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={3} />
+                {item}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+      <Note>
+        Brands that do well here: {BRANDS_WE_WANT}. If you are not sure whether something
+        fits, send it anyway and we will tell you.
+      </Note>
+    </div>
+  );
+}
+
+// The written rules always render. The example images render only if their
+// files exist in public/: an img that fails to load drops out, and if none of
+// them load the grid is not drawn at all. That way the step degrades to the
+// written rules rather than to a row of broken-image icons, and BT can add
+// the assets one at a time without a code change each time.
+//
+// Men's and women's examples both, because "a good photo" is read against
+// whatever the vendor owns, and the men-only set quietly suggested we only
+// want menswear.
+//
+// Served from public/seller-photos as 800px jpgs. The originals were 1254px
+// PNGs at about 2 MB each, which is a fifth of the whole page budget spent on
+// three thumbnails that render at roughly 150px.
+//
+// The -w entries are the women's set, not shot yet. They are listed now so
+// that dropping the files in is the whole job.
+const PHOTO_EXAMPLES: Array<{ src: string; caption: string; good: boolean }> = [
+  { src: '/seller-photos/photo-good.jpg', caption: 'Flat, daylight, whole item in frame', good: true },
+  { src: '/seller-photos/photo-good-w.jpg', caption: 'Flat, daylight, whole item in frame', good: true },
+  { src: '/seller-photos/photo-bad-clutter.jpg', caption: 'Crumpled on a bed, dim yellow light', good: false },
+  { src: '/seller-photos/photo-bad-clutter-w.jpg', caption: 'Clutter in the frame', good: false },
+  { src: '/seller-photos/photo-bad-selfie.jpg', caption: 'Mirror selfie, feet in the frame', good: false },
+  { src: '/seller-photos/photo-bad-selfie-w.jpg', caption: 'Mirror selfie, feet in the frame', good: false },
+  { src: '/seller-photos/photo-bad-hanger.jpg', caption: 'Hanging twisted on a door', good: false },
+];
+
+// "We will ask again", not "we will reject you". MODEL.md section 9 rejects
+// for a missing angle and never for bad lighting, so the heading promises
+// exactly that and nothing harsher.
+//
+// One component rather than a child per image: the repo's JSX types do not
+// accept `key` on a component, and a single `failed` set keeps the "hide the
+// whole grid" decision in one place instead of spread across seven children.
+function PhotoExamples() {
+  const [failed, setFailed] = React.useState<Set<string>>(() => new Set());
+  const shown = PHOTO_EXAMPLES.filter((ex) => !failed.has(ex.src));
+  const markFailed = (src: string) =>
+    setFailed((prev) => (prev.has(src) ? prev : new Set(prev).add(src)));
+
+  return (
+    <div className="flex flex-col gap-5">
+      {shown.length > 0 && (
+        <div className="grid grid-cols-3 gap-3">
+          {shown.map((ex) => (
+            <figure key={ex.src} className="flex flex-col gap-2">
+              <div className="relative aspect-square w-full overflow-hidden bg-zinc-50">
+                <img
+                  src={ex.src}
+                  alt={ex.caption}
+                  loading="lazy"
+                  onError={() => markFailed(ex.src)}
+                  className="h-full w-full object-cover"
+                />
+                <span
+                  className={cn(
+                    'absolute top-2 left-2 px-2 py-1 text-[10px] font-black uppercase tracking-[0.2em]',
+                    ex.good ? 'bg-black text-white' : 'bg-white text-black',
+                  )}
+                >
+                  {ex.good ? 'Yes' : 'No'}
+                </span>
+              </div>
+              <figcaption className="text-xs leading-snug">{ex.caption}</figcaption>
+            </figure>
+          ))}
+        </div>
+      )}
+      <div className="flex flex-col gap-2">
+        <span className="text-[11px] font-black uppercase tracking-[0.3em]">
+          We will ask for new photos if
+        </span>
+        <ul className="flex flex-col gap-2">
+          {PHOTO_DONTS.map((item) => (
+            <li key={item} className="flex gap-2.5 text-sm leading-snug">
+              <X aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={3} />
+              {item}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
 function FieldLabel({ children, optional }: { children: React.ReactNode; optional?: boolean }) {
   return (
     <label className={cn('flex items-baseline gap-2', ui.label)}>
@@ -1271,6 +1468,8 @@ function PhotosStep({ photos, onAdd, onDropFiles, onRemove, onUseOriginal, onMov
         will clean up the background for free.
       </Note>
 
+      <PhotoExamples />
+
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
         {slots.map((i) => {
           const slot = PHOTO_SLOTS[i];
@@ -1388,6 +1587,8 @@ function DetailsStep(props: {
   sizeType: string; setSizeType: (v: string) => void;
   sizeDetail: string; setSizeDetail: (v: string) => void;
   description: string; setDescription: (v: string) => void;
+  paidAmount: string; setPaidAmount: (v: string) => void;
+  hopedAmount: string; setHopedAmount: (v: string) => void;
   measurements: Partial<Record<MeasureKey, string>>;
   setMeasurements: React.Dispatch<React.SetStateAction<Partial<Record<MeasureKey, string>>>>;
   unit: MeasureUnit;
@@ -1396,7 +1597,8 @@ function DetailsStep(props: {
   const {
     title, setTitle, brand, setBrand, gender, setGender,
     selectedCategory, setSelectedCategory, sizeType, setSizeType, sizeDetail, setSizeDetail,
-    description, setDescription, measurements, setMeasurements, unit, setUnit,
+    description, setDescription, paidAmount, setPaidAmount, hopedAmount, setHopedAmount,
+    measurements, setMeasurements, unit, setUnit,
   } = props;
   const measures = measurementsFor(selectedCategory);
   const guide = MEASURE_GUIDES[selectedCategory] ?? null;
@@ -1578,6 +1780,62 @@ function DetailsStep(props: {
             placeholder="e.g. Heavyweight cotton hoodie, fits true to size. Made for winter layering. Light fading on the cuffs."
             className="w-full border border-black/20 p-4 text-sm focus:border-black focus:outline-none resize-none transition-colors placeholder:text-black/35" />
         </div>
+      </div>
+
+      {/* Both optional, both non-binding, and neither is a price.
+          MODEL.md section 2 hard rule 1 and COPY_RULES: a vendor sets nothing,
+          and a vendor naming a figure is the single behaviour that makes us
+          look like an agent rather than a principal. So the heading says
+          curious, the note says it changes nothing, and no wording here
+          invites a number for this sale.
+
+          Why collect them at all: MODEL.md section 4 says the long-term asset
+          is a dataset mapping brand x type x size x condition to a clearing
+          price, and we have none of it yet. What someone paid, and what they
+          had in mind, are the two cheapest signals toward it.
+
+          Where they go: both columns sit on listings, whose select policy is
+          (seller_id = auth.uid() OR is_admin()), so only the vendor and an
+          operator can read them. public_listings has an explicit column list
+          and deliberately does not carry either. They are never an input to
+          the offer engine. */}
+      <div className="flex flex-col gap-6">
+        <SectionHeading note="Both optional. Skip them and nothing changes.">
+          Two things we are curious about
+        </SectionHeading>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-8">
+          <div className="flex flex-col gap-3">
+            <FieldLabel optional>What you paid for it</FieldLabel>
+            <div className="flex items-baseline gap-2">
+              <span className="text-sm">Rs.</span>
+              <input
+                type="number" inputMode="numeric" min="0" max="1000000" step="1"
+                value={paidAmount}
+                onChange={(e) => setPaidAmount(e.target.value)}
+                placeholder="2500"
+                className={ui.input}
+              />
+            </div>
+          </div>
+          <div className="flex flex-col gap-3">
+            <FieldLabel optional>What you were hoping for</FieldLabel>
+            <div className="flex items-baseline gap-2">
+              <span className="text-sm">Rs.</span>
+              <input
+                type="number" inputMode="numeric" min="0" max="1000000" step="1"
+                value={hopedAmount}
+                onChange={(e) => setHopedAmount(e.target.value)}
+                placeholder="900"
+                className={ui.input}
+              />
+            </div>
+          </div>
+        </div>
+        <TrustNote full>
+          Neither of these affects the offer we make. We work the offer out from what the
+          item is and what it resells for. We ask because it helps us get better at pricing,
+          and because we would rather know what you had in mind.
+        </TrustNote>
       </div>
     </div>
   );
@@ -1778,6 +2036,10 @@ function SellIntro({ onStart }: { onStart: () => void }) {
           </li>
         ))}
       </ol>
+
+      {/* Before the form, not inside it. Someone holding a saree should learn
+          it is not for us here, rather than after six photo uploads. */}
+      <WhatWeBuy />
 
       <div className="flex flex-col items-center gap-5">
         <button
