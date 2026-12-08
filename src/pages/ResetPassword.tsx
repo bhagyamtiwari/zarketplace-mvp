@@ -60,7 +60,7 @@ export function ResetPassword() {
     return (
       <div className="mx-auto max-w-md px-4 pt-24 sm:pt-32 pb-20 sm:pb-32 flex flex-col items-center gap-4 text-center">
         <h1 className="text-2xl font-black uppercase tracking-tighter">Link expired</h1>
-        <p className="text-[10px] font-bold uppercase tracking-widest ink-mid leading-relaxed">
+        <p className="text-xs font-normal leading-relaxed ink-mid">
           This password reset link is invalid or has expired. Request a new one from the sign in screen.
         </p>
       </div>
@@ -71,7 +71,7 @@ export function ResetPassword() {
     return (
       <div className="mx-auto max-w-md px-4 pt-24 sm:pt-32 pb-20 sm:pb-32 flex flex-col items-center gap-4 text-center">
         <h1 className="text-2xl font-black uppercase tracking-tighter">Password updated</h1>
-        <p className="text-[10px] font-bold uppercase tracking-widest ink-mid leading-relaxed">
+        <p className="text-xs font-normal leading-relaxed ink-mid">
           Taking you home now.
         </p>
       </div>
@@ -82,14 +82,14 @@ export function ResetPassword() {
     <div className="mx-auto max-w-md px-4 pt-24 sm:pt-32 pb-20 sm:pb-32 flex flex-col gap-6">
       <div className="flex flex-col items-center gap-2 text-center">
         <h1 className="text-2xl font-black uppercase tracking-tighter">Set a new password</h1>
-        <p className="text-[10px] font-bold uppercase tracking-widest ink-mid">
+        <p className="text-xs font-normal leading-relaxed ink-mid">
           Choose a password to finish resetting your account.
         </p>
       </div>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-6">
         <div className="flex flex-col gap-3">
-          <label className="text-[10px] font-black uppercase tracking-widest">New Password</label>
+          <label className="text-[11px] font-black uppercase tracking-widest">New password</label>
           <div className="flex items-center border-b border-black/10 focus-within:border-black transition-colors">
             <Lock className="h-4 w-4 ink-low mr-3" />
             <input
@@ -104,14 +104,14 @@ export function ResetPassword() {
             />
           </div>
           {password && !passwordValid && (
-            <p className="text-[9px] font-bold uppercase tracking-widest text-red-600">
-              10+ chars with a letter and a digit.
+            <p className="text-xs font-bold leading-relaxed text-red-600">
+              At least 10 characters, with a letter and a digit.
             </p>
           )}
         </div>
 
         <div className="flex flex-col gap-3">
-          <label className="text-[10px] font-black uppercase tracking-widest">Confirm Password</label>
+          <label className="text-[11px] font-black uppercase tracking-widest">Confirm password</label>
           <div className="flex items-center border-b border-black/10 focus-within:border-black transition-colors">
             <Lock className="h-4 w-4 ink-low mr-3" />
             <input
@@ -125,20 +125,21 @@ export function ResetPassword() {
             />
           </div>
           {confirmPassword && !confirmValid && (
-            <p className="text-[9px] font-bold uppercase tracking-widest text-red-600">Passwords do not match.</p>
+            <p className="text-xs font-bold leading-relaxed text-red-600">Passwords do not match.</p>
           )}
         </div>
 
         {error && (
-          <p className="text-[10px] font-bold uppercase tracking-widest text-red-600">{error}</p>
+          <p role="alert" className="text-xs font-bold leading-relaxed text-red-600">{error}</p>
         )}
 
         <button
           type="submit"
           disabled={submitting || !canSubmit}
-          className="w-full bg-black py-4 text-xs font-black uppercase tracking-[0.4em] text-white hover:bg-zinc-800 disabled:opacity-50 flex items-center justify-center gap-3"
+          className="press-wide flex w-full items-center justify-center gap-3 bg-black py-4 text-xs font-black uppercase tracking-[0.4em] text-white transition-colors hover:bg-zinc-800 disabled:opacity-50"
         >
-          {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Update Password'}
+          {submitting && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}
+          {submitting ? 'Updating' : 'Update password'}
         </button>
       </form>
     </div>

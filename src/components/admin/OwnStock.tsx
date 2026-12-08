@@ -249,8 +249,8 @@ export function OwnStock() {
           </p>
         )}
         <button type="submit" disabled={!!busy}
-          className="inline-flex items-center justify-center gap-2 self-start bg-black px-8 py-4 text-[11px] font-black uppercase tracking-[0.2em] text-white disabled:opacity-50">
-          {busy && <Loader2 className="h-4 w-4 animate-spin" />}{busy ?? 'Add and put live'}
+          className="inline-flex min-w-[16rem] items-center justify-center gap-2 self-start bg-black px-8 py-4 text-[11px] font-black uppercase tracking-[0.2em] text-white disabled:opacity-50">
+          {busy && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}{busy ?? 'Add and put live'}
         </button>
       </form>
 

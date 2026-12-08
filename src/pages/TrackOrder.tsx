@@ -21,6 +21,7 @@ import { supabase } from '../lib/supabase';
 import { Order, OrderStatus } from '../types';
 import { formatCurrency, cn } from '../lib/utils';
 import { variantUrl } from '../lib/images';
+import { motion, AnimatePresence } from 'motion/react';
 import { Check } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { RequireAuth } from '../components/RequireAuth';
@@ -30,6 +31,7 @@ import { shipmentStatusLabel } from '../lib/orderStatus';
 import { usePageMeta, META, itemPath } from '../lib/pageMeta';
 import { ui } from '../lib/ui';
 import { Loading } from '../components/Loading';
+import { DUR, EASE } from '../lib/motion';
 
 const tlog = log('track');
 
@@ -74,6 +76,19 @@ export function OrdersView({ orders, loading, error }: { orders: Order[]; loadin
     <AccountLayout tab="orders">
       <div className="flex max-w-2xl flex-col gap-8">
 
+        {/* The shell around this has already risen in by the time the orders
+            land, so the spinner giving way to the list was the one hard cut
+            left on the page. mode="wait" and the step band: the spinner is
+            gone before the orders arrive, rather than the two crossfading. */}
+        <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={loading ? 'loading' : error ? 'error' : 'ready'}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: DUR.step, ease: EASE }}
+          className="flex flex-col gap-8"
+        >
         {loading ? (
           <Loading className="h-64" />
         ) : error ? (
@@ -92,6 +107,8 @@ export function OrdersView({ orders, loading, error }: { orders: Order[]; loadin
             ))}
           </ul>
         )}
+        </motion.div>
+        </AnimatePresence>
       </div>
     </AccountLayout>
   );
