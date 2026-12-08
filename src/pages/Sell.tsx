@@ -1107,7 +1107,11 @@ function WhatWeBuy() {
           </ul>
         </div>
         <div className="flex flex-col gap-3">
-          <span className="text-[11px] font-black uppercase tracking-[0.3em] text-black/40">
+          {/* black/60, not black/40. At 11px the lighter tint measures 2.85:1
+              against white and the contrast test wants 4.5:1, so the quieter
+              of the two columns still has to clear AA. The hierarchy is
+              carried by the black/60 items under it either way. */}
+          <span className="text-[11px] font-black uppercase tracking-[0.3em] text-black/60">
             Not right now
           </span>
           <ul className="flex flex-col gap-2">
