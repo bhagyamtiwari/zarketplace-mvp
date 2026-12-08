@@ -23,6 +23,7 @@ import React from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { motion, AnimatePresence } from 'motion/react';
+import { DUR, EASE, fadeRise, stepForward } from '../lib/motion';
 import { Loader2, Check, X, Plus, ChevronLeft, ChevronRight, ChevronDown, AlertTriangle, ShieldCheck } from 'lucide-react';
 import { ui } from '../lib/ui';
 import { useAuth } from '../lib/auth';
@@ -795,7 +796,16 @@ export function SellInner({ initialStep = 0 }: { initialStep?: number } = {}) {
   // a time. What happens after the form is shown after the form, once the
   // item is in, rather than in a sidebar competing with every step of it.
   return (
-    <div className="shell-form pt-24 sm:pt-32 pb-16 sm:pb-20">
+    /* The column arrives; the fields inside it do not. BrandKit: the moment
+       someone is doing a task the interface becomes calm, prefilled and
+       precise, and a form that assembles itself in front of the person
+       filling it in is none of those. */
+    <motion.div
+      initial={fadeRise.initial}
+      animate={fadeRise.animate}
+      transition={fadeRise.transition}
+      className="shell-form pt-24 sm:pt-32 pb-16 sm:pb-20"
+    >
       <div className="min-w-0">
         {/* Someone on this page has already decided to list something. The
             hero only has to confirm they are in the right place, so it is a
@@ -866,13 +876,14 @@ export function SellInner({ initialStep = 0 }: { initialStep?: number } = {}) {
           </div>
         </div>
 
+        {/* One step of the form replacing another. It was already animated,
+            with its own 12px and its own 0.2s, written before lib/motion
+            existed; it uses the shared stepForward now, so this travels the
+            same distance at the same speed as the sign-in's steps. */}
         <AnimatePresence mode="wait">
           <motion.div
             key={step}
-            initial={{ opacity: 0, x: 12 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -12 }}
-            transition={{ duration: 0.2 }}
+            {...stepForward}
             className="flex flex-col gap-10"
           >
             {step === 0 && (
@@ -962,9 +973,14 @@ export function SellInner({ initialStep = 0 }: { initialStep?: number } = {}) {
                   setSavingEmail(false);
                 }
               }}
-              className="mt-1 flex items-center justify-center gap-3 bg-black px-6 py-3 text-[11px] font-black uppercase tracking-[0.3em] text-white hover:bg-zinc-800 disabled:opacity-40"
+              /* The label used to vanish and leave a spinner where a sentence
+                 had been, which is the pattern BrandKit rules out twice over:
+                 loading is "spinner icon + present-progressive label", and
+                 "never change a button's size while loading". Both stay. */
+              className="press mt-1 flex items-center justify-center gap-3 self-start bg-black px-6 py-3 text-[11px] font-black uppercase tracking-[0.3em] text-white transition-colors hover:bg-zinc-800 disabled:opacity-40"
             >
-              {savingEmail ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-label="Saving" /> : 'Save and continue'}
+              {savingEmail && <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin" />}
+              {savingEmail ? 'Saving' : 'Save and continue'}
             </button>
           </div>
         )}
@@ -999,7 +1015,7 @@ export function SellInner({ initialStep = 0 }: { initialStep?: number } = {}) {
               type="button"
               onClick={goBack}
               disabled={step === 0}
-              className="shrink-0 inline-flex items-center justify-center gap-1.5 border border-black/20 px-6 sm:px-10 text-xs font-black uppercase tracking-[0.2em] text-black transition-colors hover:border-black disabled:opacity-25 disabled:hover:border-black/20"
+              className="press shrink-0 inline-flex items-center justify-center gap-1.5 border border-black/20 px-6 sm:px-10 text-xs font-black uppercase tracking-[0.2em] text-black transition-colors hover:border-black disabled:opacity-25 disabled:hover:border-black/20"
             >
               <ChevronLeft className="h-4 w-4" /> Back
             </button>
@@ -1007,7 +1023,7 @@ export function SellInner({ initialStep = 0 }: { initialStep?: number } = {}) {
               type="button"
               onClick={isLastStep ? handlePublish : goNext}
               disabled={isLastStep && loading}
-              className="flex-1 bg-black py-5 text-xs font-black uppercase tracking-[0.2em] text-white transition-colors hover:bg-zinc-800 disabled:bg-black/25 disabled:hover:bg-black/25 flex items-center justify-center gap-3"
+              className="press-wide flex-1 bg-black py-5 text-xs font-black uppercase tracking-[0.2em] text-white transition-colors hover:bg-zinc-800 disabled:bg-black/25 disabled:hover:bg-black/25 flex items-center justify-center gap-3"
             >
               {loading && <Loader2 className="h-4 w-4 animate-spin" />}
               {isLastStep ? (loading ? 'Sending' : 'Get my offer') : 'Continue'}
@@ -1028,7 +1044,7 @@ export function SellInner({ initialStep = 0 }: { initialStep?: number } = {}) {
           </p>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }
 
@@ -1038,14 +1054,27 @@ export function SellInner({ initialStep = 0 }: { initialStep?: number } = {}) {
 // item the day the offer is accepted.
 export function SellSubmitted({ onItems, onAnother }: { onItems: () => void; onAnother: () => void }) {
   return (
-    <div className="shell-form pt-24 sm:pt-32 pb-16 sm:pb-20 flex flex-col gap-10">
+    <motion.div
+      initial={fadeRise.initial}
+      animate={fadeRise.animate}
+      transition={fadeRise.transition}
+      className="shell-form pt-24 sm:pt-32 pb-16 sm:pb-20 flex flex-col gap-10"
+    >
       {/* Two sentences, because that is all there is to know now: an offer is
           coming, and saying yes to it puts the item on sale. Everything else
           is said on the offer itself, when it matters. */}
       <div className="flex flex-col items-center gap-5 text-center">
-        <div className="flex h-14 w-14 items-center justify-center bg-black text-white">
-          <Check className="h-7 w-7" strokeWidth={3} />
-        </div>
+        {/* The moment the form is for. It arrived already drawn; it settles
+            into place now, the same beat as the sign-in's Verified and
+            checkout's Order placed. */}
+        <motion.div
+          initial={{ scale: 0.7, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ duration: DUR.step, ease: EASE }}
+          className="flex h-14 w-14 items-center justify-center bg-black text-white"
+        >
+          <Check aria-hidden className="h-7 w-7" strokeWidth={3} />
+        </motion.div>
         <h1 className={ui.pageTitle}>Item sent</h1>
         <p className="max-w-md text-[15px] leading-relaxed">
           You will get an offer from us within 24 hours.<br />
@@ -1068,7 +1097,7 @@ export function SellSubmitted({ onItems, onAnother }: { onItems: () => void; onA
           <a href="https://wa.me/918505927538" target="_blank" rel="noreferrer" className={cn(ui.link, 'font-bold')}>WhatsApp us</a>.
         </p>
       </div>
-    </div>
+    </motion.div>
   );
 }
 
@@ -1749,7 +1778,12 @@ function LastStep({
  */
 function SellIntro({ onStart }: { onStart: () => void }) {
   return (
-    <div className="shell-form pt-24 sm:pt-32 pb-24 flex flex-col gap-8">
+    <motion.div
+      initial={fadeRise.initial}
+      animate={fadeRise.animate}
+      transition={fadeRise.transition}
+      className="shell-form pt-24 sm:pt-32 pb-24 flex flex-col gap-8"
+    >
       {/* The heading, one line, then the steps. The steps already say it is
           free (the label is prepaid) and what the payout is, so a second
           paragraph up here only repeated them. */}
@@ -1783,7 +1817,7 @@ function SellIntro({ onStart }: { onStart: () => void }) {
         <button
           type="button"
           onClick={onStart}
-          className="w-full sm:w-auto bg-black px-10 py-5 text-xs font-black uppercase tracking-[0.3em] text-white hover:bg-zinc-800"
+          className="press w-full sm:w-auto bg-black px-10 py-5 text-xs font-black uppercase tracking-[0.3em] text-white transition-colors hover:bg-zinc-800"
         >
           Start selling
         </button>
@@ -1792,6 +1826,6 @@ function SellIntro({ onStart }: { onStart: () => void }) {
           <Link to="/how-it-works" className={cn(ui.link, 'font-bold')}>How selling works</Link>.
         </p>
       </div>
-    </div>
+    </motion.div>
   );
 }
