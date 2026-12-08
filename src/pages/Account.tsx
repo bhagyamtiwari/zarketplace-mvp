@@ -146,7 +146,7 @@ function AccountInner() {
 
   return (
     <AccountForm
-      email={user?.email ?? ''}
+      email={user?.email ?? profile?.email ?? ''}
       phone={profile?.phone ?? null}
       firstName={firstName} onFirstName={setFirstName}
       lastName={lastName} onLastName={setLastName}

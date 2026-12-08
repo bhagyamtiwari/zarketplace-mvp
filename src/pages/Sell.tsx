@@ -680,7 +680,10 @@ export function SellInner({ initialStep = 0 }: { initialStep?: number } = {}) {
         image_url: uploadedUrls[0],
         image_urls: uploadedUrls,
         seller_id: user.id,
-        seller_email: user.email,
+        // A phone-first account has no auth email: the completion step put
+        // the address on the profile instead. listings.seller_email is NOT
+        // NULL and every vendor email goes to it.
+        seller_email: user.email ?? profile?.email,
         // Payout identity and pickup address are collected at first sale and
         // backfilled onto this row by submit_seller_payout_details(). For a
         // seller who already has them on file, they are copied in here so the

@@ -1,8 +1,20 @@
-// Email + password only. No Google, no magic link.
+// Phone OTP first, email + password second. No Google, no magic link.
+//  - Phone tab (the default): mobile number, then the 6-digit code. One flow
+//    for signing in and for signing up, because Supabase cannot tell us
+//    whether a number has an account until the code is verified.
 //  - Sign-in tab: email + password.
 //  - Sign-up tab: first name + surname, email, phone, password, confirm
 //    password. All required.
 // Passwords must be 10+ chars with a letter AND a digit.
+//
+// The "complete" step exists because a phone-first account arrives with
+// nothing but a number: no name, no email. listings.seller_email is NOT NULL
+// and every vendor email goes to it, so an account with no email cannot sell
+// and cannot be written to. The step collects both before the modal closes.
+// profiles.email is the column that gets it; auth.users.email stays empty,
+// because updateUser({ email }) would only set it after a confirmation click
+// and we would be back to an account that cannot sell in the meantime. The
+// places that need an address read `user.email ?? profile?.email`.
 //
 // Signup behavior is driven by Supabase's "Confirm email" project setting:
 //   - When ON  : signup creates the account but does not return a session.
@@ -19,6 +31,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Mail, X, Loader2, Lock, Phone } from 'lucide-react';
 import { useAuth, E164_RE } from '../lib/auth';
+import { supabase } from '../lib/supabase';
+import { PhoneOtpForm } from './PhoneOtpForm';
 import { log } from '../lib/log';
 
 const mlog = log('authmodal');
@@ -38,10 +52,10 @@ interface AuthModalProps {
   signInOnly?: boolean;
 }
 
-type Mode = 'signin' | 'signup' | 'forgot';
+type Mode = 'phone' | 'signin' | 'signup' | 'forgot' | 'complete';
 
 export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signInOnly = false }: AuthModalProps) {
-  const { signInWithPassword, signUpWithPassword, sendPasswordReset } = useAuth();
+  const { signInWithPassword, signUpWithPassword, sendPasswordReset, refreshProfile } = useAuth();
   const navigate = useNavigate();
   const succeed = React.useCallback(() => {
     onClose();
@@ -49,7 +63,10 @@ export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signI
     if (redirectTo) navigate(redirectTo);
   }, [onClose, onSuccess, redirectTo, navigate]);
 
-  const [mode, setMode] = React.useState<Mode>(signInOnly ? 'signin' : 'signup');
+  // Phone is the default way in. The admin gate opens on email instead: the
+  // numbers on admin accounts are the ones the backfill had to skip, so
+  // offering a phone field there would be offering a dead end.
+  const [mode, setMode] = React.useState<Mode>(signInOnly ? 'signin' : 'phone');
   const [firstName, setFirstName] = React.useState('');
   const [lastName, setLastName] = React.useState('');
   const [email, setEmail] = React.useState('');
@@ -65,6 +82,68 @@ export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signI
   const [error, setError] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
 
+  // After a phone code is verified: a returning customer is done, a brand new
+  // number still owes us a name and an email.
+  const afterPhoneVerify = React.useCallback(async () => {
+    try {
+      const { data } = await supabase.auth.getUser();
+      const authEmail = data.user?.email ?? null;
+      if (authEmail) { succeed(); return; }
+      // No email on the sign-in record. The profile may still carry one, for
+      // a phone-first account that has been through this step before.
+      const { data: row } = await supabase
+        .from('profiles')
+        .select('email, full_name')
+        .eq('id', data.user?.id ?? '')
+        .maybeSingle();
+      if (row?.email) { succeed(); return; }
+      mlog('phone login needs account completion');
+      setMode('complete');
+    } catch (err) {
+      // Signed in either way; a failure to read the profile should not strand
+      // them on the modal.
+      mlog.warn('could not check account completeness', err);
+      succeed();
+    }
+  }, [succeed]);
+
+  const saveCompletion = React.useCallback(async () => {
+    const first = firstName.trim().replace(/\s+/g, ' ');
+    const last = lastName.trim().replace(/\s+/g, ' ');
+    const trimmedEmail = email.trim().toLowerCase();
+    if (!first || !last) { setError('Enter your first name and surname.'); return; }
+    if (!EMAIL_RE.test(trimmedEmail)) { setError('Enter a valid email address.'); return; }
+    setLoading(true);
+    setError(null);
+    try {
+      const { data } = await supabase.auth.getUser();
+      const id = data.user?.id;
+      if (!id) { setError('Your session expired. Please sign in again.'); return; }
+      const { error: err } = await supabase
+        .from('profiles')
+        .update({ email: trimmedEmail, full_name: `${first} ${last}` })
+        .eq('id', id);
+      if (err) {
+        // A unique violation here means the email is on another account.
+        mlog.warn('completion save failed', err);
+        setError(
+          err.code === '23505'
+            ? 'That email is already on another zarketplace account.'
+            : 'We could not save that. Please try again.',
+        );
+        return;
+      }
+      const { error: metaErr } = await supabase.auth.updateUser({
+        data: { first_name: first, last_name: last, full_name: `${first} ${last}` },
+      });
+      if (metaErr) mlog.warn('name metadata update failed', metaErr);
+      await refreshProfile();
+      succeed();
+    } finally {
+      setLoading(false);
+    }
+  }, [firstName, lastName, email, refreshProfile, succeed]);
+
   React.useEffect(() => {
     if (!open) {
       setFirstName('');
@@ -77,10 +156,10 @@ export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signI
       setError(null);
       setNotice(null);
       setLoading(false);
-      // Reopens on the free-account tab, which is what most people arriving here
-      // actually need. Switching to Sign in after a successful signup is
-      // handled separately and deliberately.
-      setMode(signInOnly ? 'signin' : 'signup');
+      // Reopens on the phone tab, which is the shortest way in for almost
+      // everyone. Switching to Sign in after a successful signup is handled
+      // separately and deliberately.
+      setMode(signInOnly ? 'signin' : 'phone');
     }
   }, [open, signInOnly]);
 
@@ -143,6 +222,55 @@ export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signI
     }
   };
 
+  const headingBlock = (
+    <div className="flex flex-col items-center gap-1.5 text-center">
+      <h2 className="text-2xl font-black uppercase tracking-tighter">
+        {mode === 'signup'
+          ? 'Create free account'
+          : mode === 'forgot'
+            ? 'Reset Password'
+            : mode === 'complete'
+              ? 'Almost there'
+              : 'Sign In'}
+      </h2>
+      {/* No line under the heading on sign-up: the heading says it. */}
+      {(message || mode !== 'signup') && (
+        <p className="text-[11px] font-bold uppercase tracking-widest">
+          {mode === 'complete'
+            ? 'We need a name and an email for your account'
+            : (message ?? (mode === 'forgot'
+                ? "Enter your email and we'll send you a reset link."
+                : mode === 'phone'
+                  ? 'We will text you a code'
+                  : 'Sign in with your email and password'))}
+        </p>
+      )}
+    </div>
+  );
+
+  // Three ways in, so three tabs. Phone first: it is one field and one code,
+  // and it is the only one that needs no password.
+  const tabsBlock = mode === 'forgot' || mode === 'complete' || signInOnly ? null : (
+    <div className="grid grid-cols-3 gap-0 border border-black/10">
+      {([
+        ['phone', 'Mobile'],
+        ['signin', 'Email'],
+        ['signup', 'New account'],
+      ] as [Mode, string][]).map(([m, label]) => (
+        <button
+          key={m}
+          type="button"
+          onClick={() => switchMode(m)}
+          className={`px-2 py-2.5 text-[10px] font-black uppercase tracking-wider leading-tight transition-colors ${
+            mode === m ? 'bg-black text-white' : 'bg-white text-black hover:bg-black/5'
+          }`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
   const content = (
     <AnimatePresence>
       {open && (
@@ -170,46 +298,95 @@ export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signI
               <X className="h-5 w-5" />
             </button>
 
-            {/* Compact on purpose: six fields on sign-up have to fit a phone
-                screen without the form becoming a scroll. Spacing is what was
-                cut; the type is unchanged. */}
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4 overflow-y-auto px-8 pt-8 pb-6">
-              <div className="flex flex-col items-center gap-1.5 text-center">
-                <h2 className="text-2xl font-black uppercase tracking-tighter">
-                  {mode === 'signup' ? 'Create free account' : mode === 'forgot' ? 'Reset Password' : 'Sign In'}
-                </h2>
-                {/* No line under the heading on sign-up: the heading says it. */}
-                {(message || mode !== 'signup') && (
-                  <p className="text-[11px] font-bold uppercase tracking-widest">
-                    {message ?? (mode === 'forgot'
-                      ? "Enter your email and we'll send you a reset link."
-                      : 'Sign in with your email and password')}
-                  </p>
-                )}
+            {/* Three panels, not one form with branches: PhoneOtpForm has its
+                own <form>, and a form inside a form is invalid HTML. */}
+            {mode === 'phone' ? (
+              <div className="flex flex-col gap-4 overflow-y-auto px-8 pt-8 pb-6">
+                {headingBlock}
+                {tabsBlock}
+                <PhoneOtpForm
+                  mode="login"
+                  onDone={() => { void afterPhoneVerify(); }}
+                  footer={
+                    <p className="text-center text-[11px] font-normal leading-snug text-black">
+                      By continuing you agree to the{' '}
+                      <Link to="/terms" className="underline underline-offset-4 text-black">zarketplace terms</Link>.
+                    </p>
+                  }
+                />
               </div>
-
-              {mode !== 'forgot' && !signInOnly && (
-                <div className="grid grid-cols-2 gap-0 border border-black/10">
-                  <button
-                    type="button"
-                    onClick={() => switchMode('signup')}
-                    className={`px-2 py-2.5 text-[11px] font-black uppercase tracking-wider leading-tight transition-colors ${
-                      mode === 'signup' ? 'bg-black text-white' : 'bg-white text-black hover:bg-black/5'
-                    }`}
-                  >
-                    Create free account
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => switchMode('signin')}
-                    className={`px-2 py-2.5 text-[11px] font-black uppercase tracking-wider leading-tight transition-colors ${
-                      mode === 'signin' ? 'bg-black text-white' : 'bg-white text-black hover:bg-black/5'
-                    }`}
-                  >
-                    Sign In
-                  </button>
+            ) : mode === 'complete' ? (
+              <form
+                onSubmit={(e) => { e.preventDefault(); void saveCompletion(); }}
+                className="flex flex-col gap-4 overflow-y-auto px-8 pt-8 pb-6"
+              >
+                {headingBlock}
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <label htmlFor="complete-first" className="text-[11px] font-black uppercase tracking-widest">First name</label>
+                    <div className="flex items-center border-b border-black/10 focus-within:border-black transition-colors">
+                      <input
+                        id="complete-first"
+                        autoFocus
+                        required
+                        value={firstName}
+                        onChange={(e) => setFirstName(e.target.value)}
+                        placeholder="Aditya"
+                        autoComplete="given-name"
+                        autoCapitalize="words"
+                        className="min-w-0 flex-1 py-2.5 text-sm font-bold focus:outline-none placeholder:font-normal placeholder:text-black/40"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <label htmlFor="complete-last" className="text-[11px] font-black uppercase tracking-widest">Surname</label>
+                    <div className="flex items-center border-b border-black/10 focus-within:border-black transition-colors">
+                      <input
+                        id="complete-last"
+                        required
+                        value={lastName}
+                        onChange={(e) => setLastName(e.target.value)}
+                        placeholder="Kumar"
+                        autoComplete="family-name"
+                        autoCapitalize="words"
+                        className="min-w-0 flex-1 py-2.5 text-sm font-bold focus:outline-none placeholder:font-normal placeholder:text-black/40"
+                      />
+                    </div>
+                  </div>
                 </div>
-              )}
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="complete-email" className="text-[11px] font-black uppercase tracking-widest">Email</label>
+                  <div className="flex items-center border-b border-black/10 focus-within:border-black transition-colors">
+                    <Mail className="mr-3 h-4 w-4 text-black" aria-hidden="true" />
+                    <input
+                      id="complete-email"
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="you@example.com"
+                      autoComplete="email"
+                      className="min-w-0 flex-1 py-2.5 text-sm font-bold focus:outline-none placeholder:font-normal placeholder:text-black/40"
+                    />
+                  </div>
+                  <p className="text-[11px] font-normal leading-snug text-black/60">
+                    Order updates and payout messages go here. We do not post or share it.
+                  </p>
+                </div>
+                {error && <p className="text-sm font-semibold text-red-600">{error}</p>}
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="mt-1 flex w-full items-center justify-center gap-3 bg-black py-3.5 text-xs font-black uppercase tracking-[0.4em] text-white hover:bg-zinc-800 disabled:opacity-50"
+                >
+                  {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Saving" /> : 'Finish'}
+                </button>
+              </form>
+            ) : (
+            <form onSubmit={handleSubmit} className="flex flex-col gap-4 overflow-y-auto px-8 pt-8 pb-6">
+              {headingBlock}
+
+              {tabsBlock}
 
               {mode === 'signup' && (
                 <div className="grid grid-cols-2 gap-4">
@@ -248,26 +425,26 @@ export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signI
               )}
 
               <div className="flex flex-col gap-1">
-                <label className="text-[11px] font-black uppercase tracking-widest">
-                  {mode === 'signin' ? 'Email or phone' : 'Email'}
-                </label>
+                <label className="text-[11px] font-black uppercase tracking-widest">Email</label>
                 <div className="flex items-center border-b border-black/10 focus-within:border-black transition-colors">
                   <Mail className="h-4 w-4 text-black mr-3" />
                   <input
-                    type={mode === 'signin' ? 'text' : 'email'}
+                    type="email"
                     autoFocus={mode !== 'signup'}
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder={mode === 'signin' ? 'you@example.com or 98765 43210' : 'you@example.com'}
+                    placeholder="you@example.com"
                     autoComplete={mode === 'signin' ? 'username' : 'email'}
+                    // Kept as type=email now that phone sign-in has a tab of
+                    // its own: the field only ever takes an address.
                     className="flex-1 py-2.5 text-sm font-bold focus:outline-none placeholder:font-normal placeholder:text-black/40"
                   />
                 </div>
                 {email && !emailValid && (
                   <p className="text-xs font-semibold text-red-600">
                     {mode === 'signin' && /^[+\d][\d\s-]{6,}$/.test(email.trim())
-                      ? 'We cannot sign you in by phone yet. Use the email you signed up with.'
+                      ? 'That looks like a mobile number. Use the Mobile tab to sign in with it.'
                       : 'Enter a valid email.'}
                   </p>
                 )}
@@ -396,6 +573,7 @@ export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signI
                 </p>
               )}
             </form>
+            )}
           </motion.div>
         </motion.div>
       )}

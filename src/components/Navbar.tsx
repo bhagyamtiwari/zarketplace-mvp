@@ -31,7 +31,7 @@ export function Navbar() {
   const [showAuth, setShowAuth] = React.useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, signOut } = useAuth();
+  const { user, profile, signOut } = useAuth();
   const offerIds = useOpenOffers();
   const offers = offerIds.length;
   const { count: cartCount } = useCart();
@@ -93,7 +93,7 @@ export function Navbar() {
           <div className="flex items-center gap-6 lg:gap-8">
             <div className="hidden md:flex items-center gap-6 lg:gap-8">
               {user ? (
-                <AccountMenu offerIds={offerIds} email={user.email ?? null}
+                <AccountMenu offerIds={offerIds} email={user.email ?? profile?.email ?? null}
                   onSignOut={async () => { await signOut(); navigate('/'); }} />
               ) : (
                 <button

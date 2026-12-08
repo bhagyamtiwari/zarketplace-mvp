@@ -180,7 +180,7 @@ export function PayoutDetailsForm({ onSaved, onCancel }: { onSaved: () => void; 
           </div>
           <div className="flex flex-col gap-3">
             <FieldLabel>Vendor Email</FieldLabel>
-            <div className="border-b border-black/10 py-4 text-sm font-bold ink-mid">{user?.email}</div>
+            <div className="border-b border-black/10 py-4 text-sm font-bold ink-mid">{user?.email ?? profile?.email}</div>
           </div>
           <div className="flex flex-col gap-3">
             <FieldLabel>Instagram *</FieldLabel>

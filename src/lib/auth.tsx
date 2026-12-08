@@ -1,5 +1,5 @@
-// Auth context + hook backed by Supabase Auth (email + password only; no
-// Google, no magic link). See docs/AUTH.md for the full flow.
+// Auth context + hook backed by Supabase Auth: phone OTP and email+password.
+// No Google, no magic link. See docs/AUTH.md for the full flow.
 //
 // Usage:
 //   - Wrap <App /> with <AuthProvider>.
@@ -7,6 +7,16 @@
 //   - To gate a page: redirect to "/" or open the AuthModal when `!user`.
 //
 // Flows:
+//   - Phone:    sendPhoneOtp(phone) -> SMS -> verifyPhoneOtp(phone, code).
+//               Supabase finds the account by auth.users.phone, so the
+//               20261208000001 backfill is what keeps an existing customer
+//               landing on their own profile instead of a new one. A number
+//               with no account gets one, and handle_new_user makes the
+//               profile row.
+//   - Link:     a signed-in email user calls startPhoneLink(phone) then
+//               confirmPhoneLink(phone, code) to put their number on their
+//               own account, which is how anyone the backfill skipped gets
+//               phone login.
 //   - Sign in:  signInWithPassword(email, password).
 //   - Sign up:  signUpWithPassword(email, password). If Supabase's "Confirm
 //               email" setting is ON, the user must click the emailed link
@@ -21,6 +31,10 @@ import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import { log } from './log';
 import { identifyUser, resetAnalytics } from './analytics';
+import { getCaptchaToken } from './captcha';
+import { describeAuthError, otpFailure } from './authErrors';
+import { toE164 } from './phone';
+import { blockedReason, clearSends, recordSend } from './otpThrottle';
 
 const alog = log('auth');
 
@@ -44,6 +58,17 @@ export interface Profile {
   payout_locked_at: string | null;
 }
 
+/**
+ * What every phone step returns. `restart` means the number itself was the
+ * problem, so the form should go back to the number field; `retryAfter` is a
+ * wait the server asked for, in seconds, which the resend cooldown honours.
+ */
+export interface OtpResult {
+  error: string | null;
+  restart?: boolean;
+  retryAfter?: number;
+}
+
 interface AuthContextValue {
   user: User | null;
   session: Session | null;
@@ -59,6 +84,14 @@ interface AuthContextValue {
     lastName: string,
   ) => Promise<{ error: string | null; needsConfirmation: boolean }>;
   resendVerification: () => Promise<{ error: string | null }>;
+  /** Sends a login code by SMS. `phone` may be in any shape a person types. */
+  sendPhoneOtp: (phone: string) => Promise<OtpResult>;
+  /** Exchanges the 6-digit code for a session. */
+  verifyPhoneOtp: (phone: string, token: string) => Promise<OtpResult>;
+  /** Signed in already: sends a code to put this number on the account. */
+  startPhoneLink: (phone: string) => Promise<OtpResult>;
+  /** Signed in already: confirms the code and links the number. */
+  confirmPhoneLink: (phone: string, token: string) => Promise<OtpResult>;
   sendPasswordReset: (email: string) => Promise<{ error: string | null }>;
   updatePassword: (password: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
@@ -158,10 +191,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!trimmed) return { error: 'Please enter your email.' };
     if (!password) return { error: 'Please enter your password.' };
     alog('signInWithPassword called', { email: trimmed });
-    const { error } = await supabase.auth.signInWithPassword({ email: trimmed, password });
+    // Supabase's CAPTCHA setting is project-wide: with it on, a password
+    // sign-in without a token is rejected too.
+    let captchaToken: string | undefined;
+    try {
+      captchaToken = await getCaptchaToken();
+    } catch (err) {
+      return { error: describeAuthError(err, 'password').message };
+    }
+    const { error } = await supabase.auth.signInWithPassword({
+      email: trimmed,
+      password,
+      options: { captchaToken },
+    });
     if (error) alog.warn('signInWithPassword error', error.message);
     else alog('signInWithPassword success');
-    return { error: error?.message ?? null };
+    return { error: error ? describeAuthError(error, 'password').message : null };
   }, []);
 
   const signUpWithPassword = React.useCallback(async (email: string, password: string, phone: string, firstName: string, lastName: string) => {
@@ -183,17 +228,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // something to link. full_name is copied onto the profile the same way;
     // first_name stays in the metadata so a greeting never has to guess where
     // a first name ends.
+    let captchaToken: string | undefined;
+    try {
+      captchaToken = await getCaptchaToken();
+    } catch (err) {
+      return { error: describeAuthError(err, 'password').message, needsConfirmation: false };
+    }
     const { data, error } = await supabase.auth.signUp({
       email: trimmed,
       password,
       options: {
         emailRedirectTo: `${window.location.origin}/auth/callback`,
         data: { phone, first_name: first, last_name: last, full_name: `${first} ${last}` },
+        captchaToken,
       },
     });
     if (error) {
       alog.warn('signUpWithPassword error', error.message);
-      return { error: error.message, needsConfirmation: false };
+      return { error: describeAuthError(error, 'password').message, needsConfirmation: false };
     }
     // If email confirmations are ON, session is null until the user clicks the link.
     const needsConfirmation = !data.session;
@@ -205,24 +257,146 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const email = session?.user?.email;
     if (!email) return { error: 'Not signed in.' };
     alog('resendVerification called', { email });
+    let captchaToken: string | undefined;
+    try {
+      captchaToken = await getCaptchaToken();
+    } catch (err) {
+      return { error: describeAuthError(err, 'password').message };
+    }
     const { error } = await supabase.auth.resend({
       type: 'signup',
       email,
-      options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+      options: { emailRedirectTo: `${window.location.origin}/auth/callback`, captchaToken },
     });
     if (error) alog.warn('resendVerification error', error.message);
-    return { error: error?.message ?? null };
+    return { error: error ? describeAuthError(error, 'password').message : null };
   }, [session]);
+
+  // ---- Phone OTP ------------------------------------------------------
+  //
+  // The SMS body is fixed by DLT registration and lives in the send-sms edge
+  // function, which the Send SMS hook calls. Nothing here chooses wording.
+
+  const sendPhoneOtp = React.useCallback(async (phone: string) => {
+    const e164 = toE164(phone);
+    if (!e164) return { error: 'Enter a 10-digit Indian mobile number.', restart: true };
+
+    // Courtesy brake before anything is spent. The server-side SMS limits in
+    // the Supabase dashboard are the real ceiling.
+    const blocked = blockedReason(e164);
+    if (blocked) return { error: blocked };
+
+    alog('sendPhoneOtp called', { phone: e164 });
+    let captchaToken: string | undefined;
+    try {
+      captchaToken = await getCaptchaToken();
+    } catch (err) {
+      return otpFailure(err, 'send');
+    }
+
+    const { error } = await supabase.auth.signInWithOtp({
+      phone: e164,
+      options: { captchaToken },
+    });
+    if (error) {
+      alog.warn('sendPhoneOtp error', { code: error.code, message: error.message });
+      return otpFailure(error, 'send');
+    }
+    // Only counted once the request actually went out, so a CAPTCHA failure
+    // or a rejected number does not eat someone's allowance.
+    recordSend(e164);
+    alog('sendPhoneOtp success');
+    return { error: null };
+  }, []);
+
+  const verifyPhoneOtp = React.useCallback(async (phone: string, token: string) => {
+    const e164 = toE164(phone);
+    if (!e164) return { error: 'Enter a 10-digit Indian mobile number.', restart: true };
+    const code = token.replace(/\D/g, '');
+    if (code.length !== 6) return { error: 'Enter the 6-digit code from the SMS.' };
+
+    alog('verifyPhoneOtp called', { phone: e164 });
+    const { data, error } = await supabase.auth.verifyOtp({ phone: e164, token: code, type: 'sms' });
+    if (error) {
+      alog.warn('verifyPhoneOtp error', { code: error.code, message: error.message });
+      return otpFailure(error, 'verify');
+    }
+    // onAuthStateChange sets the session and loads the profile; nothing to do
+    // here but clear the send allowance now the number is proven.
+    clearSends(e164);
+    alog('verifyPhoneOtp success', { userId: data.user?.id });
+    return { error: null };
+  }, []);
+
+  // ---- Linking a number to an account that already exists -------------
+  //
+  // For the accounts the backfill could not place: two profiles sharing one
+  // number, and anyone who signed up without one. The user signs in by email
+  // as usual, then proves the number here. Supabase calls this a phone
+  // change, and it sends its OTP through the same hook, so the SMS is
+  // identical to a login code.
+
+  const startPhoneLink = React.useCallback(async (phone: string) => {
+    const e164 = toE164(phone);
+    if (!e164) return { error: 'Enter a 10-digit Indian mobile number.', restart: true };
+    const blocked = blockedReason(e164);
+    if (blocked) return { error: blocked };
+
+    alog('startPhoneLink called', { phone: e164 });
+    // updateUser takes no captchaToken: it is an authenticated call, and the
+    // session is already the proof that a human got this far.
+    const { error } = await supabase.auth.updateUser({ phone: e164 });
+    if (error) {
+      alog.warn('startPhoneLink error', { code: error.code, message: error.message });
+      return otpFailure(error, 'link');
+    }
+    recordSend(e164);
+    return { error: null };
+  }, []);
+
+  const confirmPhoneLink = React.useCallback(async (phone: string, token: string) => {
+    const e164 = toE164(phone);
+    if (!e164) return { error: 'Enter a 10-digit Indian mobile number.', restart: true };
+    const code = token.replace(/\D/g, '');
+    if (code.length !== 6) return { error: 'Enter the 6-digit code from the SMS.' };
+
+    alog('confirmPhoneLink called', { phone: e164 });
+    const { error } = await supabase.auth.verifyOtp({ phone: e164, token: code, type: 'phone_change' });
+    if (error) {
+      alog.warn('confirmPhoneLink error', { code: error.code, message: error.message });
+      return otpFailure(error, 'verify');
+    }
+    clearSends(e164);
+    // auth.users.phone is now set, which is what phone login looks up. The
+    // profile column is the app's own copy and is kept in step so the rest of
+    // the site (payouts, pickups, order contact) sees the verified number.
+    const { data: userData } = await supabase.auth.getUser();
+    if (userData?.user) {
+      const { error: profileErr } = await supabase
+        .from('profiles')
+        .update({ phone: e164 })
+        .eq('id', userData.user.id);
+      if (profileErr) alog.warn('profile phone update failed', profileErr.message);
+    }
+    return { error: null };
+  }, []);
 
   const sendPasswordReset = React.useCallback(async (email: string) => {
     const trimmed = email.trim().toLowerCase();
     if (!trimmed) return { error: 'Please enter your email.' };
     alog('sendPasswordReset called', { email: trimmed });
+    let captchaToken: string | undefined;
+    try {
+      captchaToken = await getCaptchaToken();
+    } catch (err) {
+      return { error: describeAuthError(err, 'password').message };
+    }
     const { error } = await supabase.auth.resetPasswordForEmail(trimmed, {
       redirectTo: `${window.location.origin}/reset-password`,
+      captchaToken,
     });
     if (error) alog.warn('sendPasswordReset error', error.message);
-    return { error: error?.message ?? null };
+    return { error: error ? describeAuthError(error, 'password').message : null };
   }, []);
 
   const updatePassword = React.useCallback(async (password: string) => {
@@ -260,6 +434,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     signInWithPassword,
     signUpWithPassword,
     resendVerification,
+    sendPhoneOtp,
+    verifyPhoneOtp,
+    startPhoneLink,
+    confirmPhoneLink,
     sendPasswordReset,
     updatePassword,
     signOut,
