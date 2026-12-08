@@ -1,13 +1,20 @@
 # Authentication - zarketplace MVP
 
-**Mode:** Phone OTP, via Supabase Auth. No Google, no magic link, and no
-account creation by password.
+**Mode:** Phone OTP, plus email and password, via Supabase Auth. No Google,
+no magic link.
 **Roles:** every user is both a buyer AND a seller. Admin is a flag (`profiles.is_admin = true`).
 
-**Nothing creates a password any more.** `signInWithPassword` survives for two
-deliberate cases: the admin gate, and the twelve accounts the backfill could
-not link (see below), reachable through a quiet "Sign in with email instead"
-link. Both can come out once those twelve have verified their numbers.
+**Both ways in work.** Everyone who already has an account made it with an
+email and a password, and that keeps working. What is gone is the creating of
+new passwords: a new account arrives through a code, and there is no sign-up
+form.
+
+**A verified number is required.** Any signed-in account without one meets
+`PhoneCapturePrompt`, which is a wall, not a nudge. An account with no
+verified number has nothing to sign in with the day its password goes. The
+only alternative it offers is Sign out, deliberately: `auth.users.phone` is
+UNIQUE, so where several accounts share a number only the first can take it,
+and the rest need an exit rather than a loop.
 
 ## Phone OTP
 
@@ -52,12 +59,11 @@ Two things close that gap:
    90 of 102 accounts. It deliberately skips the nine accounts sharing one of
    two numbers (`auth.users.phone` is UNIQUE, so ownership would have to be
    guessed) and the three with no number at all.
-2. **`PhoneCapturePrompt`**, for the twelve the backfill could not place and
-   for everyone who signs up by email from here on. It shows whenever a
-   signed-in account has no `user.phone`, prefills the unverified number from
-   the profile, and runs the real link flow: `updateUser({ phone })` then
-   `verifyOtp({ type: 'phone_change' })`. Dismissable, and it comes back next
-   session while the number is still unverified.
+2. **`PhoneCapturePrompt`**, for the twelve the backfill could not place. It
+   shows whenever a signed-in account has no `user.phone`, prefills the
+   unverified number from the profile, and runs the real link flow:
+   `updateUser({ phone })` then `verifyOtp({ type: 'phone_change' })`. It
+   cannot be dismissed; the way past it is to verify a number or sign out.
 
 `profile.phone` is the app's own copy and may hold an **unverified** number
 from signup. `user.phone` is the verified one and the only one login uses.
@@ -113,7 +119,8 @@ only while the dashboard setting is off.
 2. To **sell**, **buy**, or open the **seller portal**, the user clicks **Sign In** in the navbar, which opens `AuthModal`.
 3. The modal shows one thing: the number field, then the code. A new account
    is then asked for a first name and surname, with an **optional** email.
-   Under it sits a quiet "Sign in with email instead" link for the stragglers.
+   Under it sits "Sign in with email and password", for the accounts that
+   were made that way.
    The admin gate (`signInOnly`) opens straight on email and password, because
    the numbers on admin accounts are the shared ones the backfill had to skip,
    but it offers the phone route too: once an admin has verified their number,
@@ -174,9 +181,12 @@ automatically.
 
 ## Supabase Dashboard checklist
 
-0. **Phone auth.** **Authentication → Providers → Phone** is enabled, with the
-   **Send SMS hook** pointed at the `send-sms` edge function, which sends via
-   MSG91. Do not change the hook, the provider settings or that function: the
+0. **Phone auth.** **Authentication → Providers → Phone** must be ON. Verify
+   it rather than assume it: `GET /auth/v1/settings` with the anon key returns
+   `external.phone`, and while that reads `false` every send is refused with
+   `otp_disabled` before it ever reaches the hook. The **Send SMS hook** points
+   at the `send-sms` edge function, which sends via MSG91, and the hook takes
+   precedence over whatever SMS provider the dashboard shows. Do not change the hook, the provider settings or that function: the
    SMS template text is fixed by DLT registration.
    - **Authentication → Providers → Phone → OTP expiry**: 600 seconds. The
      default 3600 is an hour-long window on a six-digit code.

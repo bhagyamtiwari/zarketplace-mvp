@@ -6,16 +6,16 @@
 // us which it was until the code comes back verified. A brand new account is
 // then asked for a name, and offered the chance to leave an email.
 //
-// Passwords are gone from this screen. Nothing creates one any more.
-// Two places still accept one, both deliberate:
-//   - The admin gate (`signInOnly`). The numbers on admin accounts are the
-//     shared ones the 20261208000001 backfill had to skip, so an admin with
-//     no verified number would otherwise have no way in at all.
-//   - A quiet "Sign in with email instead" link, for the twelve accounts the
-//     backfill could not place: nine sharing one of two numbers, three with
-//     no number on file. They sign in once this way, verify their number
-//     through PhoneCapturePrompt, and never need it again. It can come out
-//     once those twelve are through.
+// Email and password stays, as a real option rather than a hidden one.
+// Everyone who already has an account made one that way, and taking their
+// way in away to make a point about passwords would be a cost paid entirely
+// by existing customers. So both work: a number and a code, or the email and
+// password you signed up with. What is gone is only the creating of new
+// passwords, because a new account now arrives through a code.
+//
+// The one thing an email account cannot keep doing is staying without a
+// number: PhoneCapturePrompt requires one, since an account with no verified
+// number has nothing to sign in with the day the password goes.
 //
 // Email is optional now. The one place it is genuinely required is listing an
 // item, because listings.seller_email is NOT NULL and every offer and payout
@@ -215,9 +215,9 @@ export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signI
                 <button
                   type="button"
                   onClick={() => switchMode('password')}
-                  className="text-center text-[11px] font-bold uppercase tracking-widest text-black/60 underline transition-colors hover:text-black"
+                  className="border border-black/15 px-5 py-3 text-center text-[11px] font-black uppercase tracking-[0.2em] text-black transition-colors hover:border-black"
                 >
-                  Sign in with email instead
+                  Sign in with email and password
                 </button>
               </div>
             }
