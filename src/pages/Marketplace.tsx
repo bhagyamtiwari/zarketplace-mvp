@@ -5,6 +5,7 @@
 // it the page is search, filters and real inventory, and nothing else.
 import React from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { motion, AnimatePresence } from 'motion/react';
 import { Search, SlidersHorizontal, X, Loader2, ChevronDown, Zap, Heart } from 'lucide-react';
 import { supabasePublic } from '../lib/supabase';
 import { rememberListings } from '../lib/listingCache';
@@ -21,6 +22,7 @@ import { GoneFavorites } from '../components/GoneFavorites';
 import { CONDITIONS } from '../lib/condition';
 import { CATEGORY_SIZES, ALL_SIZES } from '../lib/sizes';
 import { reportError } from '../lib/errorReport';
+import { DUR, EASE, fadeRise } from '../lib/motion';
 
 const mlog = log('marketplace');
 
@@ -746,7 +748,7 @@ export function Marketplace() {
               <button
                 type="button"
                 onClick={() => setReloadKey((k) => k + 1)}
-                className="bg-black px-8 py-3 text-[10px] font-black uppercase tracking-[0.3em] text-white hover:bg-zinc-800"
+                className="press bg-black px-8 py-3 text-[10px] font-black uppercase tracking-[0.3em] text-white hover:bg-zinc-800"
               >
                 Try again
               </button>
@@ -768,11 +770,11 @@ export function Marketplace() {
               }
               action={
                 quick === 'saved' ? (
-                  <Link to="/" className="bg-black px-8 py-3 text-[10px] font-black uppercase tracking-[0.3em] text-white">
+                  <Link to="/" className="press bg-black px-8 py-3 text-[10px] font-black uppercase tracking-[0.3em] text-white">
                     Shop now
                   </Link>
                 ) : (
-                  <Link to="/sell" className="bg-black px-8 py-3 text-[10px] font-black uppercase tracking-[0.3em] text-white">
+                  <Link to="/sell" className="press bg-black px-8 py-3 text-[10px] font-black uppercase tracking-[0.3em] text-white">
                     Sell us something
                   </Link>
                 )
@@ -791,7 +793,14 @@ export function Marketplace() {
             </EmptyState>
           ) : (
             <>
-              {listings.length > 0 && <FeedGrid>
+              {/* The grid arrives, once, as one thing: BrandKit's fade-rise on
+                  the container and not on the cards. Staggering two dozen
+                  photographs in turn would be the interface performing, which
+                  is the one thing BrandKit says motion must not do, and it
+                  would animate the largest image on the page while the browser
+                  is still decoding it. Appended pages are not an arrival and
+                  get nothing: the container is already mounted. */}
+              {listings.length > 0 && <motion.div initial={fadeRise.initial} animate={fadeRise.animate} transition={fadeRise.transition}><FeedGrid>
                 {listings.map((listing, i) => (
                   <React.Fragment key={listing.id}>
                     <ListingCard listing={listing} priority={i < 4} />
@@ -804,7 +813,7 @@ export function Marketplace() {
                     {i === sellTileAfter && <SellTile />}
                   </React.Fragment>
                 ))}
-              </FeedGrid>}
+              </FeedGrid></motion.div>}
               {quick === 'saved' && listings.length === 0 && (
                 <p className="text-sm">None of your favorites are on sale right now.</p>
               )}
@@ -826,7 +835,7 @@ export function Marketplace() {
                   <button
                     type="button"
                     onClick={() => setPage((p) => p + 1)}
-                    className="border border-black px-10 py-4 text-[11px] font-black uppercase tracking-[0.3em] hover:bg-black hover:text-white transition-colors"
+                    className="press border border-black px-10 py-4 text-[11px] font-black uppercase tracking-[0.3em] transition-colors hover:bg-black hover:text-white"
                   >
                     Browse all listings
                   </button>
@@ -842,22 +851,53 @@ export function Marketplace() {
       {/* On a phone the filters live in a sheet, reached from a pill that
           follows the scroll, the way most shopping apps do it. */}
       {!showFilters && (
-        <button
-          type="button"
-          onClick={() => setShowFilters(true)}
-          className="lg:hidden fixed bottom-5 left-1/2 z-40 -translate-x-1/2 flex min-h-[48px] items-center gap-2 whitespace-nowrap bg-black px-6 text-[11px] font-black uppercase tracking-[0.2em] text-white shadow-lg"
+        /* The centring lives on the wrapper and the press on the button:
+           `.press` sets `transform` outright, so a button that was also
+           holding -translate-x-1/2 would jump half its width left when
+           pressed. */
+        <div
+          className="lg:hidden fixed bottom-5 left-1/2 z-40 -translate-x-1/2"
           style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
         >
-          <SlidersHorizontal className="h-4 w-4" />
-          Filter · Sort{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
-        </button>
+          <button
+            type="button"
+            onClick={() => setShowFilters(true)}
+            className="press flex min-h-[48px] items-center gap-2 whitespace-nowrap bg-black px-6 text-[11px] font-black uppercase tracking-[0.2em] text-white shadow-lg"
+          >
+            <SlidersHorizontal className="h-4 w-4" />
+            Filter · Sort{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+          </button>
+        </div>
       )}
 
-      {/* Mobile filter sheet */}
-      {showFilters && (
+      {/* Mobile filter sheet. It used to appear and vanish between two frames,
+          with nothing to say which direction it had come from. BrandKit gives
+          drawers the signature easing and an entrance: the scrim fades, the
+          sheet comes up off the bottom edge it is attached to, and both leave
+          the same way. Exits need AnimatePresence, so the sheet is wrapped
+          rather than conditionally rendered. */}
+      <AnimatePresence>
+        {showFilters && (
         <div className="fixed inset-0 z-50 flex flex-col justify-end sm:items-center sm:justify-center">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setShowFilters(false)} />
-          <div className="relative h-[92dvh] sm:h-auto sm:max-h-[85vh] w-full sm:max-w-lg overflow-y-auto overscroll-contain bg-white border-t sm:border border-black/10 px-5 pt-4 sm:p-8 flex flex-col gap-6">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: DUR.step, ease: EASE }}
+            className="absolute inset-0 bg-black/40"
+            onClick={() => setShowFilters(false)}
+          />
+          {/* Up from the bottom on a phone, where it is a sheet hinged on the
+              screen edge; a centred dialog from sm up, where it is a modal and
+              gets BrandKit's scale-settle instead. One component cannot hold
+              two entrances, so the y is small enough to read as either. */}
+          <motion.div
+            initial={{ opacity: 0, y: 32 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 32 }}
+            transition={{ duration: DUR.step, ease: EASE }}
+            className="relative h-[92dvh] sm:h-auto sm:max-h-[85vh] w-full sm:max-w-lg overflow-y-auto overscroll-contain bg-white border-t sm:border border-black/10 px-5 pt-4 sm:p-8 flex flex-col gap-6"
+          >
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-black uppercase tracking-[0.2em]">Filters</h2>
               <button onClick={() => setShowFilters(false)} aria-label="Close filters" className="p-2">
@@ -877,23 +917,26 @@ export function Marketplace() {
 
             {filterPanel}
 
+            {/* press-wide, not press: these two fill the sheet's width, where
+                the 1.05 figure reads as the sheet flexing. */}
             <div className="mt-auto flex gap-3 sticky bottom-0 bg-white py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
               <button
                 onClick={clearAll}
-                className="flex-1 border border-black py-4 text-[11px] font-black uppercase tracking-widest"
+                className="press-wide flex-1 border border-black py-4 text-[11px] font-black uppercase tracking-widest"
               >
                 Clear all
               </button>
               <button
                 onClick={() => setShowFilters(false)}
-                className="flex-1 bg-black py-4 text-[11px] font-black uppercase tracking-widest text-white"
+                className="press-wide flex-1 bg-black py-4 text-[11px] font-black uppercase tracking-widest text-white"
               >
                 Show results
               </button>
             </div>
-          </div>
+          </motion.div>
         </div>
-      )}
+        )}
+      </AnimatePresence>
 
       {/* One band, to the seller. By the foot of the feed the buyer has
           been served; the one reader left to reach is someone with something
@@ -982,13 +1025,13 @@ function HeroBanner() {
           <a
             href="#shop"
             onClick={toShop}
-            className="bg-white px-8 py-4 text-[11px] font-black uppercase tracking-[0.2em] text-black transition-colors hover:bg-zinc-200"
+            className="press bg-white px-8 py-4 text-[11px] font-black uppercase tracking-[0.2em] text-black transition-colors hover:bg-zinc-200"
           >
             Shop now
           </a>
           <Link
             to="/sell"
-            className="border border-white px-8 py-4 text-[11px] font-black uppercase tracking-[0.2em] text-white transition-colors hover:bg-white hover:text-black"
+            className="press border border-white px-8 py-4 text-[11px] font-black uppercase tracking-[0.2em] text-white transition-colors hover:bg-white hover:text-black"
           >
             Get an offer
           </Link>
@@ -1083,7 +1126,25 @@ function PanelSection({ title, count, defaultOpen = false, fixed = false, childr
         <span className="text-sm font-bold">{title}{count > 0 ? ` (${count})` : ''}</span>
         <ChevronDown className={cn('h-4 w-4 transition-transform', open && 'rotate-180')} />
       </button>
-      {open && <div className="flex flex-col gap-1 pt-2">{children}</div>}
+      <AnimatePresence initial={false}>
+        {open && (
+          // Reveals itself rather than appearing. BrandKit's own word for what
+          // motion is for: it "confirms and reveals". The height carries the
+          // rows above out of the way instead of teleporting them, and the
+          // step band rather than the entrance band, because opening a filter
+          // section is part of something the reader is already doing.
+          <motion.div
+            key="body"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: DUR.step, ease: EASE }}
+            className="overflow-hidden"
+          >
+            <div className="flex flex-col gap-1 pt-2">{children}</div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -1212,7 +1273,20 @@ function SheetGroup({ title, summary, collapsible = false, defaultOpen = true, c
       ) : (
         <h3 className="text-sm font-bold">{title}</h3>
       )}
-      {open && <div className="flex flex-wrap gap-2">{children}</div>}
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            key="body"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: DUR.step, ease: EASE }}
+            className="overflow-hidden"
+          >
+            <div className="flex flex-wrap gap-2">{children}</div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

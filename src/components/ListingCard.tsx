@@ -1,11 +1,13 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { motion, useReducedMotion } from 'motion/react';
 import { Heart, Zap } from 'lucide-react';
 import { Listing } from '../types';
 import { cn, formatCurrency } from '../lib/utils';
 import { variantUrl, variantSrcSet } from '../lib/images';
 import { toggleFavorite, useFavorites } from '../lib/favorites';
 import { itemPath } from '../lib/pageMeta';
+import { DUR, EASE } from '../lib/motion';
 
 interface ListingCardProps {
   listing: Listing;
@@ -44,12 +46,18 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, priority = fa
   const sold = !!listing.is_sold;
   const second = listing.image_urls?.find((u) => u && u !== listing.image_url) ?? null;
   const [showSecond, setShowSecond] = React.useState(false);
+  const reduced = useReducedMotion();
+  // Counts presses on this card's heart, so the mark animates when someone
+  // makes it and not when the feed simply arrives already carrying it. A
+  // favorites view of a dozen hearted cards should not pop on load.
+  const [presses, setPresses] = React.useState(0);
 
   const onHeart = (e: React.MouseEvent) => {
     // The whole card is a link; saving must not navigate.
     e.preventDefault();
     e.stopPropagation();
     if (sold) return;
+    setPresses((n) => n + 1);
     toggleFavorite(listing);
   };
 
@@ -149,7 +157,22 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, priority = fa
           aria-pressed={favorited}
           className={cn('-mr-3 -mt-3 flex h-11 w-11 shrink-0 items-center justify-center', sold && 'cursor-default')}
         >
-          <Heart className={cn('h-[18px] w-[18px]', favorited && 'fill-black')} strokeWidth={1.75} />
+          {/* Hearting something used to happen between two frames, which on a
+              grid of twenty cards is a change small enough to miss. The mark
+              settles into place instead: 0.82 to 1 on the signature easing,
+              which lands and stops. Not past 1 and back - BrandKit forbids
+              overshoot outright, and this is a mark being made, not a thing
+              bouncing. Keyed on the press count so React remounts it and the
+              animation runs again each time. */}
+          <motion.span
+            key={presses}
+            initial={reduced || presses === 0 ? false : { scale: favorited ? 0.82 : 1.12 }}
+            animate={{ scale: 1 }}
+            transition={{ duration: DUR.micro, ease: EASE }}
+            className="flex items-center justify-center"
+          >
+            <Heart className={cn('h-[18px] w-[18px]', favorited && 'fill-black')} strokeWidth={1.75} />
+          </motion.span>
         </button>
       </div>
     </Link>
