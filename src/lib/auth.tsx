@@ -149,7 +149,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // changes (sign-in, sign-out, user-updated).
     let lastLoadedUserId: string | null = null;
 
-    const { data: sub } = supabase.auth.onAuthStateChange(async (event, newSession) => {
+    // Deliberately NOT an async callback, and nothing supabase is awaited in
+    // it. supabase-js holds its auth lock while it notifies subscribers, so a
+    // supabase call awaited in here waits for a lock the caller is still
+    // holding, and the call that raised the event never returns. There is no
+    // timeout on that wait. It showed up as updateUser({ phone }) hanging for
+    // ever on the phone-link step, leaving the button spinning with the
+    // request already finished and a 200 in the server log.
+    //
+    // So the profile load is handed to a later task. The event is already
+    // applied to state by then; only the profile fetch is deferred.
+    const { data: sub } = supabase.auth.onAuthStateChange((event, newSession) => {
       alog('onAuthStateChange', event, { userId: newSession?.user?.id });
       setSession(newSession);
 
@@ -167,8 +177,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (identityChanged) identifyUser(newUserId, newSession?.user?.email ?? null);
       const userMutated = event === 'USER_UPDATED';
       if (identityChanged || userMutated) {
-        await loadProfile(newUserId);
+        // Claimed before the fetch, not after, so a second event arriving
+        // while this one is still in flight does not queue a duplicate.
         lastLoadedUserId = newUserId;
+        setTimeout(() => {
+          if (!mounted) return;
+          void loadProfile(newUserId);
+        }, 0);
       } else {
         alog('skipping loadProfile (no identity change)', { event });
       }
