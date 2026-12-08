@@ -31,7 +31,7 @@ export function PromoCodeField({ applied, appliedNote = 'applied', onApply, onRe
     return (
       <div className={cn('flex items-center justify-between gap-4 text-sm', edge)}>
         <span>Promo code <span className="font-bold">{applied}</span> {appliedNote}</span>
-        <button type="button" onClick={onRemove} disabled={locked} className={cn(ui.link, 'shrink-0 disabled:opacity-40')}>Remove</button>
+        <button type="button" onClick={onRemove} disabled={locked} className={cn(ui.link, 'press shrink-0 disabled:opacity-40')}>Remove</button>
       </div>
     );
   }
@@ -57,12 +57,17 @@ export function PromoCodeField({ applied, appliedNote = 'applied', onApply, onRe
           autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={32}
           className="min-w-0 flex-1 border border-black/20 px-3 py-2.5 text-sm uppercase tracking-wider placeholder:normal-case placeholder:tracking-normal placeholder:text-black/40 focus:border-black focus:outline-none"
         />
+        {/* BrandKit: loading is a spinner AND a present-progressive label, and
+            "never change a button's size while loading". A spinner appearing
+            next to a word that stays put does both of the wrong things, so the
+            box is held at a width that fits the longer state and the content
+            centres inside it. */}
         <button
           type="submit" disabled={busy || !value.trim() || locked}
-          className="inline-flex shrink-0 items-center gap-2 border border-black px-5 text-[11px] font-black uppercase tracking-[0.2em] transition-colors hover:bg-black hover:text-white disabled:opacity-40"
+          className="press inline-flex min-w-[8.5rem] shrink-0 items-center justify-center gap-2 border border-black px-5 text-[11px] font-black uppercase tracking-[0.2em] transition-colors hover:bg-black hover:text-white disabled:opacity-40"
         >
-          {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-          Apply
+          {busy && <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin" />}
+          {busy ? 'Applying' : 'Apply'}
         </button>
       </div>
       {shown && <p role="alert" className={ui.error}>{shown}</p>}

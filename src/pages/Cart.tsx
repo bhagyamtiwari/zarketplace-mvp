@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { motion, AnimatePresence } from 'motion/react';
 import { ArrowLeft } from 'lucide-react';
 import { useCart } from '../lib/cart';
 import type { CartItem } from '../types';
@@ -11,6 +12,7 @@ import { getShippingCategories, shippingRateFor, type ShippingCategory } from '.
 import { itemPath } from '../lib/pageMeta';
 import { PromoCodeField } from '../components/PromoCodeField';
 import { CODE_RE, checkDiscountCode, getPendingCode, normalizeCode, setPendingCode, type CheckResult } from '../lib/discounts';
+import { DUR, EASE, fadeRise } from '../lib/motion';
 
 // Open to everyone: a cart is kept on the device until sign-in, and signing
 // in is asked for at checkout, where an account is actually needed.
@@ -107,21 +109,31 @@ export function CartView({ items, onRemove, onClear, onCheckout, checkCode = nul
   // not a grey panel.
   if (count === 0) {
     return (
-      <div className="shell-form pt-24 sm:pt-32 pb-16 sm:pb-20 flex flex-col gap-8">
+      <motion.div
+        initial={fadeRise.initial}
+        animate={fadeRise.animate}
+        transition={fadeRise.transition}
+        className="shell-form pt-24 sm:pt-32 pb-16 sm:pb-20 flex flex-col gap-8"
+      >
         <h1 className="text-4xl sm:text-5xl font-black tracking-tighter uppercase">Your cart is empty</h1>
         <p className="text-sm">Find something you like and add it here.</p>
         <Link
           to="/browse"
-          className="self-start bg-black px-8 py-4 text-[11px] font-black uppercase tracking-[0.2em] text-white hover:bg-zinc-800"
+          className="press self-start bg-black px-8 py-4 text-[11px] font-black uppercase tracking-[0.2em] text-white transition-colors hover:bg-zinc-800"
         >
           Shop now
         </Link>
-      </div>
+      </motion.div>
     );
   }
 
   return (
-    <div className="shell-form pt-24 sm:pt-32 pb-16 sm:pb-20">
+    <motion.div
+      initial={fadeRise.initial}
+      animate={fadeRise.animate}
+      transition={fadeRise.transition}
+      className="shell-form pt-24 sm:pt-32 pb-16 sm:pb-20"
+    >
       <Link to="/browse" className="inline-flex items-center gap-2 text-sm font-medium text-black hover:underline underline-offset-4 mb-12">
         <ArrowLeft className="h-4 w-4" /> Continue shopping
       </Link>
@@ -129,9 +141,21 @@ export function CartView({ items, onRemove, onClear, onCheckout, checkCode = nul
       <div className="flex flex-col gap-8">
         <h1 className="text-4xl sm:text-5xl font-black tracking-tighter uppercase">Your Cart</h1>
 
+        {/* A removed row used to blink out of existence and the rows beneath
+            it jumped up into the gap, which on a three-item cart is the whole
+            page moving with nothing to say why. It leaves now, and they close
+            over it. The step band, not the entrance band: this is the
+            reader's own edit, not an arrival. */}
         <ul className="flex flex-col border-t border-black/10">
+          <AnimatePresence initial={false}>
           {items.map((item) => (
-            <li key={item.listing_id} className="flex gap-4 border-b border-black/10 py-4">
+            <motion.li
+              key={item.listing_id}
+              layout
+              exit={{ opacity: 0, height: 0, paddingTop: 0, paddingBottom: 0 }}
+              transition={{ duration: DUR.step, ease: EASE }}
+              className="flex gap-4 overflow-hidden border-b border-black/10 py-4"
+            >
               <Link to={itemHref(item)} className="h-24 w-[72px] shrink-0 overflow-hidden bg-zinc-100">
                 {item.image_url && (
                   <img src={variantUrl(item.image_url, 'thumb')} alt={item.title} className="h-full w-full object-cover" />
@@ -153,8 +177,9 @@ export function CartView({ items, onRemove, onClear, onCheckout, checkCode = nul
               <span className="shrink-0 text-sm font-bold tabular-nums">
                 {formatCurrency(item.sale_price ?? item.price ?? 0)}
               </span>
-            </li>
+            </motion.li>
           ))}
+          </AnimatePresence>
         </ul>
 
         <PromoCodeField
@@ -189,7 +214,7 @@ export function CartView({ items, onRemove, onClear, onCheckout, checkCode = nul
           <button
             type="button"
             onClick={onCheckout}
-            className="w-full bg-black py-5 text-xs font-black uppercase tracking-[0.3em] text-white transition-colors hover:bg-zinc-800"
+            className="press-wide w-full bg-black py-5 text-xs font-black uppercase tracking-[0.3em] text-white transition-colors hover:bg-zinc-800"
           >
             Checkout
           </button>
@@ -204,6 +229,6 @@ export function CartView({ items, onRemove, onClear, onCheckout, checkCode = nul
           </button>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }

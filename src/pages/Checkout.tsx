@@ -21,8 +21,21 @@ import { supabase } from '../lib/supabase';
 import { CartItem, Listing } from '../types';
 import { formatCurrency, cn } from '../lib/utils';
 import { variantUrl } from '../lib/images';
-import { Loader2, ArrowLeft } from 'lucide-react';
+import { motion } from 'motion/react';
+import { Loader2, ArrowLeft, Check } from 'lucide-react';
 import { ui } from '../lib/ui';
+import { DUR, EASE, fadeRise } from '../lib/motion';
+
+// Checkout is four screens in one route - the form, confirming, placed, and
+// not confirmed - and each one used to replace the last between two frames.
+// They arrive now, on BrandKit's fade-rise. Arrival only, with no exit: a
+// hard cut out and a soft one in is what BrandKit asks for, and two checkout
+// screens dissolving through each other would be the crossfade it rules out.
+const arrive = {
+  initial: fadeRise.initial,
+  animate: fadeRise.animate,
+  transition: fadeRise.transition,
+} as const;
 import { resolvePincode } from '../lib/pincode';
 import { useAuth } from '../lib/auth';
 import { useCart } from '../lib/cart';
@@ -591,11 +604,11 @@ function CheckoutInner() {
 
   if (items.length === 0 && step === 'checkout') {
     return (
-      <div className="shell-wide pt-24 sm:pt-32 pb-16 sm:pb-20 flex flex-col gap-8 [&>*]:max-w-2xl">
+      <motion.div {...arrive} className="shell-wide pt-24 sm:pt-32 pb-16 sm:pb-20 flex flex-col gap-8 [&>*]:max-w-2xl">
         <h1 className={ui.pageTitle}>Nothing to check out</h1>
         <p className={ui.help}>Your cart is empty.</p>
         <Link to="/browse" className={cn(ui.btnPrimary, 'self-start')}>Shop now</Link>
-      </div>
+      </motion.div>
     );
   }
 
@@ -605,17 +618,21 @@ function CheckoutInner() {
 
   if (step === 'confirming') {
     return (
-      <div className="shell-wide pt-24 sm:pt-32 pb-16 sm:pb-20 flex flex-col gap-8 [&>*]:max-w-2xl">
-        <Loader2 className="h-6 w-6 animate-spin" />
+      <motion.div
+        {...arrive}
+        role="status"
+        className="shell-wide pt-24 sm:pt-32 pb-16 sm:pb-20 flex flex-col gap-8 [&>*]:max-w-2xl"
+      >
+        <Loader2 aria-hidden className="h-6 w-6 animate-spin" />
         <h1 className={ui.pageTitle}>Confirming your payment</h1>
         <p className={ui.help}>This usually takes a few seconds. Please keep this tab open.</p>
-      </div>
+      </motion.div>
     );
   }
 
   if (step === 'failed') {
     return (
-      <div className="shell-wide pt-24 sm:pt-32 pb-16 sm:pb-20 flex flex-col gap-8 [&>*]:max-w-2xl">
+      <motion.div {...arrive} role="alert" className="shell-wide pt-24 sm:pt-32 pb-16 sm:pb-20 flex flex-col gap-8 [&>*]:max-w-2xl">
         <h1 className={ui.pageTitle}>Payment not confirmed</h1>
         <p className={ui.help}>
           {errorMsg || 'We could not confirm your payment. No charge was completed for a failed attempt.'}
@@ -630,14 +647,14 @@ function CheckoutInner() {
           </button>
           <Link to="/account/orders" className={ui.btnSecondary}>My orders</Link>
         </div>
-      </div>
+      </motion.div>
     );
   }
 
   // One page: the address and the button on the left, the order summary box
   // and the good-to-know notes beside it.
   return (
-    <div className="shell-wide pt-24 sm:pt-32 pb-16 sm:pb-20">
+    <motion.div {...arrive} className="shell-wide pt-24 sm:pt-32 pb-16 sm:pb-20">
       <Link to={id ? `/product/${id}` : '/cart'} className="inline-flex items-center gap-2 text-sm font-medium text-black hover:underline underline-offset-4 mb-12">
         <ArrowLeft className="h-4 w-4" /> Back
       </Link>
@@ -685,7 +702,7 @@ function CheckoutInner() {
           <Assurances />
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }
 
@@ -703,8 +720,20 @@ type ConfirmedOrder = {
  */
 export function CheckoutSuccess({ orders, email }: { orders: ConfirmedOrder[]; email: string }) {
   return (
-    <div className="shell-wide pt-24 sm:pt-32 pb-16 sm:pb-20 flex flex-col gap-8 [&>*]:max-w-2xl">
+    <motion.div {...arrive} className="shell-wide pt-24 sm:pt-32 pb-16 sm:pb-20 flex flex-col gap-8 [&>*]:max-w-2xl">
       <div className="flex flex-col gap-4">
+        {/* The one moment on this page worth marking. The same square and the
+            same settle as the sign-in's Verified beat, so the two read as one
+            system: it lands at full size and stops there. */}
+        <motion.span
+          aria-hidden
+          initial={{ scale: 0.7, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ duration: DUR.step, ease: EASE }}
+          className="flex h-12 w-12 items-center justify-center border border-black"
+        >
+          <Check className="h-6 w-6" />
+        </motion.span>
         <h1 className={ui.pageTitle}>Order placed</h1>
         <p className={ui.help}>
           Thank you. Your confirmation is on its way to{email ? <> <span className="font-bold">{email}</span></> : ' your email'}.
@@ -757,7 +786,7 @@ export function CheckoutSuccess({ orders, email }: { orders: ConfirmedOrder[]; e
         <Link to="/account/orders" className={ui.btnPrimary}>My orders</Link>
         <Link to="/browse" className={ui.btnSecondary}>Keep shopping</Link>
       </div>
-    </div>
+    </motion.div>
   );
 }
 
@@ -976,8 +1005,8 @@ export function PlaceOrder({
       </div>
       {errorMsg && <p className={ui.error}>{errorMsg}</p>}
       <button type="button" onClick={onPlace} disabled={submitting} className={cn(ui.btnPrimary, 'press-wide w-full py-5')}>
-        {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-        Complete purchase
+        {submitting && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}
+        {submitting ? 'Completing purchase' : 'Complete purchase'}
       </button>
       <p className="text-center text-sm">Pay by card, UPI, netbanking or wallet, securely through Razorpay.</p>
     </section>
