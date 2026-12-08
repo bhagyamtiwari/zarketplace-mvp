@@ -451,7 +451,7 @@ export function OfferScreen({
             <span className="text-sm font-bold">Keep it until it sells</span>
             <span className="text-sm">{formatCurrency(amount)}, paid once it reaches us after it sells.</span>
           </div>
-          <button type="button" onClick={onContinue} disabled={submitting} className={cn(ui.btnPrimary, 'mt-auto w-full py-5')}>
+          <button type="button" onClick={onContinue} disabled={submitting} className={cn(ui.btnPrimary, 'press-wide mt-auto w-full py-5')}>
             Accept this offer
           </button>
         </div>
@@ -1046,7 +1046,7 @@ function InstantLaneOption() {
         type="button" aria-disabled="true"
         onClick={() => setOpen((o) => !o)} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
         aria-describedby="instant-lane-tip"
-        className={cn(ui.btnSecondary, 'mt-auto w-full cursor-not-allowed border-black/25 py-5 text-black/40 hover:bg-transparent hover:text-black/40')}
+        className={cn(ui.btnSecondary, 'press-wide mt-auto w-full cursor-not-allowed border-black/25 py-5 text-black/40 hover:bg-transparent hover:text-black/40')}
       >
         Accept instant offer
       </button>

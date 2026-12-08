@@ -231,6 +231,14 @@
 .press-wide:hover:not(:disabled) { transform: scale(1.02); }
 .press-wide:active:not(:disabled) { transform: scale(0.98); }
 
+/* Both at once. The shared button tokens in lib/ui.ts carry `press`, because
+   an inline CTA is what they are by default; a call site that stretches one to
+   the full width of a column adds `press-wide` to say so. Spelled out as its
+   own rule rather than left to source order, which is equal specificity and
+   therefore a coin toss waiting to be re-sorted by a formatter. */
+.press.press-wide:hover:not(:disabled) { transform: scale(1.02); }
+.press.press-wide:active:not(:disabled) { transform: scale(0.98); }
+
 /* BrandKit: respect prefers-reduced-motion. The feedback still happens, it
    just stops moving: the colour change on hover and the focus ring carry it
    instead, so nothing becomes unresponsive, only still. */
@@ -240,7 +248,8 @@
     transition: none;
   }
   .press:hover, .press:active,
-  .press-wide:hover, .press-wide:active {
+  .press-wide:hover, .press-wide:active,
+  .press.press-wide:hover, .press.press-wide:active {
     transform: none;
   }
 }

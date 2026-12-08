@@ -975,7 +975,7 @@ export function PlaceOrder({
         <span className="text-xl font-black tabular-nums">{formatCurrency(amount)}</span>
       </div>
       {errorMsg && <p className={ui.error}>{errorMsg}</p>}
-      <button type="button" onClick={onPlace} disabled={submitting} className={cn(ui.btnPrimary, 'w-full py-5')}>
+      <button type="button" onClick={onPlace} disabled={submitting} className={cn(ui.btnPrimary, 'press-wide w-full py-5')}>
         {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
         Complete purchase
       </button>
