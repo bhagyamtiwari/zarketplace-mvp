@@ -78,8 +78,7 @@ export function PhoneCapturePrompt() {
               </h2>
               <p className="text-[10px] font-bold uppercase leading-[1.9] tracking-widest ink-mid">
                 Your account needs a verified mobile number. It is how you sign
-                in from now on, and how we reach you about an order. We do not
-                send marketing texts.
+                in from now on, and how we reach you about an order.
               </p>
             </div>
 

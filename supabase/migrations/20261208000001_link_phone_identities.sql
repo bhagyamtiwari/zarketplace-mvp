@@ -45,6 +45,11 @@ WHERE phone ~ '^\+910[6-9]\d{9}$';
 --    information: it was given at signup and it is the number we already use
 --    for pickups and delivery calls. Leaving it unconfirmed would make GoTrue
 --    treat the account as pending and refuse the login it is meant to enable.
+--
+--    The plus comes off. GoTrue stores and looks up a phone without one, so
+--    '+919876543210' here would have matched nothing and every one of these
+--    customers would still have been handed a new account. The first run of
+--    this migration got that wrong; 20261208000002 repaired the rows.
 WITH unambiguous AS (
   SELECT p.id, p.phone
   FROM public.profiles p
@@ -52,7 +57,7 @@ WITH unambiguous AS (
     AND (SELECT count(*) FROM public.profiles q WHERE q.phone = p.phone) = 1
 )
 UPDATE auth.users u
-SET phone = s.phone,
+SET phone = ltrim(s.phone, '+'),
     phone_confirmed_at = COALESCE(u.phone_confirmed_at, now()),
     updated_at = now()
 FROM unambiguous s
