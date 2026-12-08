@@ -29,27 +29,39 @@ Deno.serve(async (req) => {
     return fail(401, "Invalid signature");
   }
 
-  // Which number to text, and why this is not just data.user.phone.
+  // Which number to text.
   //
-  // Two different events reach this hook. A sign-in or sign-up puts the
-  // number on the user as `phone`. A phone change (updateUser({ phone }),
-  // which is how an existing account links a number) leaves `phone` as
-  // whatever the account already had and puts the new number in
-  // `phone_change`. For an email-only account `phone` is empty there, so
-  // reading only `phone` sent MSG91 a blank mobile and it refused the send.
-  // The change takes precedence: during a change the code belongs to the new
-  // number, not the old one.
-  const target = (data.user?.phone_change || data.user?.phone || "").replace(/^\+/, "");
+  // Supabase sends this hook for two different events and does not use the
+  // same field for both. A sign-in or sign-up puts the number on the user as
+  // `phone`. Linking a number to an existing account goes through
+  // updateUser({ phone }), and there the number is somewhere else, so check
+  // the places it can be rather than assume one. A change wins over the
+  // account's current number: the code belongs to the new number.
+  //
+  // Deliberately NOT searched: user_metadata. A stale number left there by an
+  // old signup would send someone else's phone a live code.
+  const candidates = [
+    data.user?.phone_change,
+    data.user?.new_phone,
+    data.sms?.phone,
+    data.phone,
+    data.user?.phone,
+  ];
+  const found = candidates.find((v) => typeof v === "string" && /\d{10}/.test(v));
+  const target = (found ?? "").replace(/\D/g, "");
 
   if (!/^\d{10,15}$/.test(target)) {
-    // No usable number, so there is nothing to send. Say so here rather than
-    // letting MSG91 answer for us: a refusal from them for a blank mobile
-    // reads as an outage when it is really a payload we did not handle.
-    console.error("No number to text", {
-      has_phone: Boolean(data.user?.phone),
-      has_phone_change: Boolean(data.user?.phone_change),
-      digits: target.length,
-    });
+    // Nothing to send to. Print the shape of what arrived so this is a fact
+    // to read rather than a thing to guess at twice. The OTP is redacted:
+    // it is a live credential and must never reach the logs.
+    console.error("No number to text. Payload shape: " + JSON.stringify({
+      top_keys: Object.keys(data ?? {}),
+      user_keys: Object.keys(data?.user ?? {}),
+      sms: { ...(data?.sms ?? {}), otp: "[redacted]" },
+      phone_like_fields: Object.fromEntries(
+        Object.entries(data?.user ?? {}).filter(([k]) => k.toLowerCase().includes("phone")),
+      ),
+    }));
     return fail(500, "No phone number on the request");
   }
 
