@@ -627,6 +627,13 @@ export function SellInner({ initialStep = 0 }: { initialStep?: number } = {}) {
   const handlePublish = async () => {
     setStepError(null);
     if (!user) { setStepError('Sign in first.'); return; }
+    // A phone-first account can dismiss the modal's completion step, and
+    // listings.seller_email is NOT NULL. Caught here so it reads as a missing
+    // detail rather than a database error on the last screen of a long form.
+    if (!user.email && !profile?.email) {
+      setStepError('Add an email to your account first. We send offers and payout updates there.');
+      return;
+    }
     if (profile?.is_admin) { setStepError('Admin accounts cannot send items. Use a vendor account to test selling.'); return; }
 
     for (let s = 0; s <= 2; s++) {
