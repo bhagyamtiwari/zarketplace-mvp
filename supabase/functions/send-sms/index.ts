@@ -18,9 +18,26 @@ const fail = (code: number, message: string) =>
   });
 
 Deno.serve(async (req) => {
+  // Config first, and loudly. Read with ! and a missing secret becomes the
+  // string "undefined" on the wire: MSG91 answers 400 "Template ID Missing or
+  // Invalid Template", which reads as a vendor problem and sends you to their
+  // dashboard to debug our own unset variable. Ask here instead.
+  const hookSecret = Deno.env.get("SEND_SMS_HOOK_SECRET");
+  const authKey = Deno.env.get("MSG91_AUTH_KEY");
+  const templateId = Deno.env.get("MSG91_TEMPLATE_ID");
+  if (!hookSecret || !authKey || !templateId) {
+    // Names only, never values: these are credentials.
+    console.error("send-sms is missing configuration", {
+      SEND_SMS_HOOK_SECRET: Boolean(hookSecret),
+      MSG91_AUTH_KEY: Boolean(authKey),
+      MSG91_TEMPLATE_ID: Boolean(templateId),
+    });
+    return fail(500, "SMS is not configured");
+  }
+
   const payload = await req.text();
   const headers = Object.fromEntries(req.headers);
-  const secret = Deno.env.get("SEND_SMS_HOOK_SECRET")!.replace("v1,whsec_", "");
+  const secret = hookSecret.replace("v1,whsec_", "");
 
   let data: any;
   try {
@@ -66,13 +83,13 @@ Deno.serve(async (req) => {
   }
 
   const url = new URL("https://control.msg91.com/api/v5/otp");
-  url.searchParams.set("template_id", Deno.env.get("MSG91_TEMPLATE_ID")!);
+  url.searchParams.set("template_id", templateId);
   url.searchParams.set("mobile", target);
   url.searchParams.set("otp", data.sms.otp);
 
   const res = await fetch(url, {
     method: "POST",
-    headers: { authkey: Deno.env.get("MSG91_AUTH_KEY")!, "Content-Type": "application/json" },
+    headers: { authkey: authKey, "Content-Type": "application/json" },
     body: "{}",
   });
   const body = await res.json().catch(() => ({}));
