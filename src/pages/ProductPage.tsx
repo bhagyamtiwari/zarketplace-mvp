@@ -23,6 +23,7 @@ import { toggleFavorite, useFavorites } from '../lib/favorites';
 import { Loading, LoadError } from '../components/Loading';
 import { DUR, EASE, fadeRise } from '../lib/motion';
 
+import { ConditionBars } from '../components/ConditionBars';
 const plog = log('product');
 
 type Unit = 'in' | 'cm';
@@ -688,9 +689,15 @@ export function ProductPage() {
               <>
                 <dt>Condition</dt>
                 <dd>
-                  <Link to="/conditions-guide" className="font-bold underline underline-offset-4 decoration-black/30 hover:decoration-black">
-                    {condition.name}
-                  </Link>
+                  {/* The bars first, then the word. On the grid the bars are
+                      all there is room for, so this is where someone learns
+                      what they meant there. */}
+                  <span className="flex items-center gap-2">
+                    <ConditionBars condition={listing.condition} size="md" />
+                    <Link to="/conditions-guide" className="font-bold underline underline-offset-4 decoration-black/30 hover:decoration-black">
+                      {condition.name}
+                    </Link>
+                  </span>
                   <span className="block leading-relaxed">{condition.desc}</span>
                 </dd>
               </>

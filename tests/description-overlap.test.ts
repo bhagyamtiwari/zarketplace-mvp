@@ -12,15 +12,25 @@ test('every grade the check knows is a real tier on our scale', () => {
   assert.equal(GRADE_PHRASE_KEYS_ARE_REAL, true);
 });
 
-test('blocks only when the prose names a different grade', () => {
-  // The exact shape found on nine live listings.
+test('blocks only when the prose promises a BETTER grade than the one chosen', () => {
+  // "Mint" is our Pristine wording on an item graded Great: the buyer is
+  // told unworn and receives lightly worn, which is the refund.
   const clash = blockingOverlap({
+    description: 'Mint, hardly off the hanger.',
+    condition: 'Great',
+  });
+  assert.ok(clash, 'Great vs "mint" must block');
+  assert.match(clash.message, /Great/);
+  assert.match(clash.message, /mint/);
+
+  // The common case on the live site, and the harmless direction: the prose
+  // undersells and the garment beats it. Worth a note, not worth a block.
+  const undersell = findOverlaps({
     description: 'Lovely jacket, good condition, barely any fading.',
     condition: 'Great',
   });
-  assert.ok(clash, 'Great vs "good condition" must block');
-  assert.match(clash.message, /Great/);
-  assert.match(clash.message, /good condition/);
+  assert.ok(undersell.some((o) => o.kind === 'condition-echo'), 'should still say something');
+  assert.ok(undersell.every((o) => !o.blocking), 'underselling must never block');
 
   // Same grade in words: worth a note, never a block.
   assert.equal(blockingOverlap({

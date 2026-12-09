@@ -1950,7 +1950,7 @@ function ConditionStep({
                 <span
                   aria-hidden
                   className="absolute left-0 top-0 h-full w-1"
-                  style={{ backgroundColor: chosen ? '#FFFFFF' : c.rank }}
+                  style={{ backgroundColor: chosen ? '#FFFFFF' : c.tint }}
                 />
                 <span className="flex items-baseline gap-2 text-[15px] font-bold">
                   {c.name}

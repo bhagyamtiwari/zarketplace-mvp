@@ -45,7 +45,7 @@ export function Condition() {
               <span
                 aria-hidden
                 className="absolute left-0 top-0 h-full w-1.5"
-                style={{ backgroundColor: c.rank }}
+                style={{ backgroundColor: c.tint }}
               />
               <h2 className="flex items-baseline gap-2.5 text-base sm:text-lg font-bold text-black">
                 {c.name}

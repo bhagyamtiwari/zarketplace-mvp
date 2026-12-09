@@ -8,6 +8,7 @@ import { variantUrl, variantSrcSet } from '../lib/images';
 import { toggleFavorite, useFavorites } from '../lib/favorites';
 import { itemPath } from '../lib/pageMeta';
 import { DUR, EASE } from '../lib/motion';
+import { ConditionBars } from './ConditionBars';
 
 interface ListingCardProps {
   listing: Listing;
@@ -102,8 +103,15 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, priority = fa
         )}
       </div>
 
-      <div className={cn('flex items-start gap-2', sold && 'opacity-50')}>
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+      {/* The heart is taken out of the flow rather than sitting beside the
+          type. As a flex sibling it narrowed the whole text column by 44px
+          for its entire height, when only the title ever runs alongside it:
+          at 375 that left the price and the line under it 124px to work in,
+          and adding the condition mark pushed "Instant Ship" onto two lines.
+          Only the title reserves room for it now, and the rows below get the
+          full width of the card. */}
+      <div className={cn('relative', sold && 'opacity-50')}>
+        <div className="flex min-w-0 flex-col gap-0.5">
           {/* The item's name, with its brand in bold as the first words of
               it, rather than the brand on a line of its own: a grid led by a
               column of brand names reads as a list of logos. */}
@@ -111,7 +119,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, priority = fa
               fixed 3:4 and already line up; it was the text under them,
               one line here and two there, that left the grid's rows ending
               at different heights with nothing for the eye to run along. */}
-          <h3 className="line-clamp-2 min-h-[2.4rem] text-sm leading-snug">
+          <h3 className="line-clamp-2 min-h-[2.4rem] pr-9 text-sm leading-snug">
             {listing.brand ? (
               <>
                 <span className="font-bold">{listing.brand}</span>{' '}
@@ -121,41 +129,57 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, priority = fa
               <span className="font-bold">{listing.title}</span>
             )}
           </h3>
-          <div className="mt-1 flex items-baseline justify-between gap-3">
+          {/* Every price is nowrap. On a sale card at 375 the two prices and
+              the size came to more than the column, and the only thing here
+              that could break was the text inside a price, so "Rs. 10,900"
+              was being set as "Rs." over "10,900". A price split down the
+              middle is unreadable and looks like a fault. The row wraps
+              instead, which drops the size to its own line on the few cards
+              that need it and leaves every number whole. */}
+          <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3">
             {sold ? (
-              <span className="text-sm font-bold">Sold</span>
+              <span className="whitespace-nowrap text-sm font-bold">Sold</span>
             ) : listing.sale_price ? (
               <span className="flex items-baseline gap-2">
-                <span className="text-sm font-bold text-red-600">{formatCurrency(listing.sale_price)}</span>
-                <span className="text-sm line-through">{formatCurrency(listing.price)}</span>
+                <span className="whitespace-nowrap text-sm font-bold text-red-600">{formatCurrency(listing.sale_price)}</span>
+                <span className="whitespace-nowrap text-sm line-through">{formatCurrency(listing.price)}</span>
               </span>
             ) : (
-              <span className="text-sm font-bold">{formatCurrency(listing.price)}</span>
+              <span className="whitespace-nowrap text-sm font-bold">{formatCurrency(listing.price)}</span>
             )}
-            {size && <span className="shrink-0 text-sm">{size}</span>}
+            {size && <span className="shrink-0 whitespace-nowrap text-sm">{size}</span>}
           </div>
           {/* The same mark as the sign on the item page, so the two read as
               one thing. The slot is there on every card, filled or not, for
               the same reason the title is always two lines. */}
-          <span className="flex min-h-[1.375rem] items-center gap-1 text-sm">
-            {listing.is_verified && !sold && (
-              <>
-                <Zap aria-hidden className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-                Instant Ship
-              </>
-            )}
-          </span>
+          <div className="flex min-h-[1.375rem] items-center justify-between gap-2 text-sm">
+            <span className="flex items-center gap-1">
+              {listing.is_verified && !sold && (
+                <>
+                  <Zap aria-hidden className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+                  Instant Ship
+                </>
+              )}
+            </span>
+            {/* Condition, which this card has never shown. It is the thing
+                after price that decides a second-hand purchase, and leaving
+                it out meant comparing twenty items took twenty page loads.
+                Bars and no word: on a card you are comparing, and four
+                counts compare on sight where four words have to be read.
+                The item page puts the name beside the same mark. */}
+            {!sold && <ConditionBars condition={listing.condition} />}
+          </div>
         </div>
 
-        {/* Beside the type rather than floating on the photo. Negative margin
-            keeps a 44px target without pushing the text around. */}
+        {/* Beside the type rather than floating on the photo. Pulled out past
+            the corner so the 44px target does not eat into the title. */}
         <button
           type="button"
           onClick={onHeart}
           disabled={sold}
           aria-label={favorited ? 'Remove from favorites' : 'Add to favorites'}
           aria-pressed={favorited}
-          className={cn('-mr-3 -mt-3 flex h-11 w-11 shrink-0 items-center justify-center', sold && 'cursor-default')}
+          className={cn('absolute -right-3 -top-3 flex h-11 w-11 items-center justify-center', sold && 'cursor-default')}
         >
           {/* Hearting something used to happen between two frames, which on a
               grid of twenty cards is a change small enough to miss. The mark

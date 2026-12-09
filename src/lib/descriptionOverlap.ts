@@ -109,12 +109,34 @@ export function findOverlaps(draft: Draft): Overlap[] {
   for (const [grade, phrases] of Object.entries(GRADE_PHRASES)) {
     for (const phrase of phrases) {
       if (!hasPhrase(text, phrase)) continue;
-      if (chosen && grade !== chosen) {
+      const proseRank = CONDITIONS.find((c) => c.name === grade)?.bars ?? 0;
+      const chosenRank = CONDITIONS.find((c) => c.name === chosen)?.bars ?? 0;
+
+      // Only one direction costs us anything, and it took being argued with
+      // to see it. A description that promises MORE than the grade sets an
+      // expectation the item will not meet: "mint" on a Great jacket is a
+      // buyer told the thing is unworn, receiving one that is lightly worn,
+      // with seven days to say so. That is a refund we handed them.
+      //
+      // The other direction is the common one here, and it is nearly
+      // harmless. Nine listings are graded Great and say "good condition" in
+      // prose. The buyer's expectation is set low and the garment beats it.
+      // It reads untidy and it is worth a note, but it is not worth stopping
+      // someone listing a real jacket over, and the first version of this
+      // did exactly that.
+      if (chosen && grade !== chosen && proseRank > chosenRank) {
         out.push({
           kind: 'condition',
           blocking: true,
           found: phrase,
-          message: `You graded this ${chosen}, and the description says "${phrase}", which is our ${grade} grade. The page would show both. Pick one and take the other out of the description.`,
+          message: `You graded this ${chosen}, and the description says "${phrase}", which is our ${grade} grade, a better one. A buyer who reads that and gets a ${chosen} item has seven days to call it not as described. Pick one.`,
+        });
+      } else if (chosen && grade !== chosen) {
+        out.push({
+          kind: 'condition-echo',
+          blocking: false,
+          found: phrase,
+          message: `You graded this ${chosen} and the description says "${phrase}", which is our lower ${grade} grade. No harm done, the item beats what the words promise, but the page says two things at once.`,
         });
       } else {
         // No grade chosen yet. On the Sell form the grade is a later step, so
