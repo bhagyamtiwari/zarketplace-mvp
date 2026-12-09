@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { usePageMeta, META } from '../lib/pageMeta';
 import { CONDITIONS } from '../lib/condition';
+import { ConditionBars } from '../components/ConditionBars';
 
 export function Condition() {
   usePageMeta(META.conditions);
@@ -40,14 +41,16 @@ export function Condition() {
           {CONDITIONS.map((c) => (
             <li
               key={c.name}
-              className="relative grid grid-cols-1 sm:grid-cols-[12rem_1fr] gap-0.5 sm:gap-6 px-4 py-3 pl-5 sm:p-6 sm:pl-7 bg-zinc-50 border border-black/5 overflow-hidden"
+              className="grid grid-cols-1 sm:grid-cols-[13rem_1fr] gap-0.5 sm:gap-6 px-4 py-3 sm:p-6 bg-zinc-50 border border-black/5"
             >
-              <span
-                aria-hidden
-                className="absolute left-0 top-0 h-full w-1.5"
-                style={{ backgroundColor: c.tint }}
-              />
-              <h2 className="flex items-baseline gap-2.5 text-base sm:text-lg font-bold text-black">
+              {/* The mark itself, where a stripe in the tier's colour used
+                  to run down the left edge. This page is where somebody
+                  works out what the bars on a card meant, and the stripe
+                  carried the colour while leaving out the count, which is
+                  the half that does the work. Keeping both would have said
+                  the same thing twice in one card. */}
+              <h2 className="flex items-center gap-2.5 text-base sm:text-lg font-bold text-black">
+                <ConditionBars condition={c.name} size="md" />
                 {c.name}
                 <span className="text-sm font-medium">{c.grade}</span>
               </h2>

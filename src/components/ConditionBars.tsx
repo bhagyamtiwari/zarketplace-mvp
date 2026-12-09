@@ -39,12 +39,23 @@ export function ConditionBars({
   condition,
   size = 'sm',
   showLabel = false,
+  onDark = false,
   className,
 }: {
   condition: string | null | undefined;
   size?: keyof typeof SIZES;
   /** The tier's name beside the bars. On the item page, not on a card. */
   showLabel?: boolean;
+  /**
+   * Drawn on black, where the tints cannot go.
+   *
+   * Measured against #000 the ramp runs 2.52:1 to 4.16:1, so Pristine fails
+   * the 3:1 floor outright and, worse, the order flips: the best grade
+   * becomes the hardest of the four to see. White bars instead. The count is
+   * what carries the meaning anyway, which is the whole reason the mark is a
+   * count and not a colour.
+   */
+  onDark?: boolean;
   className?: string;
 }) {
   const tier = conditionByName((condition ?? '').trim());
@@ -69,7 +80,11 @@ export function ConditionBars({
             key={i}
             aria-hidden
             className={cn(bar, 'block shrink-0')}
-            style={{ backgroundColor: i < tier.bars ? tier.tint : CONDITION_EMPTY }}
+            style={{
+              backgroundColor: i < tier.bars
+                ? (onDark ? '#FFFFFF' : tier.tint)
+                : (onDark ? 'rgba(255,255,255,0.3)' : CONDITION_EMPTY),
+            }}
           />
         ))}
       </span>

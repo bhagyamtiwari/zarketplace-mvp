@@ -43,6 +43,7 @@ import { cn, formatCurrency } from '../lib/utils';
 import { CATEGORY_SIZES } from '../lib/sizes';
 
 import { findOverlaps, blockingOverlap } from '../lib/descriptionOverlap';
+import { ConditionBars } from '../components/ConditionBars';
 const slog = log('sell');
 
 // Standard, pragmatic email regex. Same one the auth modal uses.
@@ -1943,16 +1944,14 @@ function ConditionStep({
             const chosen = condition === c.name;
             return (
               <button key={c.name} type="button" onClick={() => setCondition(c.name)}
-                className={cn('relative overflow-hidden border p-5 pl-6 text-left transition-colors flex flex-col gap-1.5',
+                className={cn('border p-5 text-left transition-colors flex flex-col gap-1.5',
                   chosen ? 'bg-black text-white border-black' : 'border-black/15 hover:border-black')}>
-                {/* The same rank bar as the guide, in the same ink. On a chosen
-                    card the ladder inverts to white so it stays visible. */}
-                <span
-                  aria-hidden
-                  className="absolute left-0 top-0 h-full w-1"
-                  style={{ backgroundColor: chosen ? '#FFFFFF' : c.tint }}
-                />
-                <span className="flex items-baseline gap-2 text-[15px] font-bold">
+                {/* The same mark the buyer will see on the card, so the
+                    grade a vendor picks here and the bars it becomes are
+                    visibly one thing. White on a chosen card: the tints are
+                    all but invisible on black and their order inverts. */}
+                <span className="flex items-center gap-2 text-[15px] font-bold">
+                  <ConditionBars condition={c.name} size="md" onDark={chosen} />
                   {c.name}
                   <span className="text-sm font-normal">{c.grade}</span>
                 </span>
