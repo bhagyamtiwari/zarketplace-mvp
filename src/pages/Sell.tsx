@@ -24,7 +24,7 @@ import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { motion, AnimatePresence } from 'motion/react';
 import { DUR, EASE, fadeRise, stepForward } from '../lib/motion';
-import { Loader2, Check, X, Plus, ChevronLeft, ChevronRight, ChevronDown, AlertTriangle, ShieldCheck } from 'lucide-react';
+import { Loader2, Check, X, Plus, ChevronLeft, ChevronRight, ChevronDown, ShieldCheck } from 'lucide-react';
 import { ui } from '../lib/ui';
 import { useAuth } from '../lib/auth';
 import { RequireAuth } from '../components/RequireAuth';
@@ -346,7 +346,11 @@ const MAX_IMAGES = PHOTO_SLOTS.length;
 // Three steps. The last one used to be "Condition & price" and no longer holds
 // a price: a vendor names no number at all now, so the step carries condition,
 // how the item reaches us, and the two confirmations.
-const STEP_LABELS = ['Photos', 'Description', 'Condition'];
+// 'Details', not 'Description'. The middle step holds the item details, the
+// measurements, the description and two optional numbers, so naming the whole
+// step after one of its fields put the stepper and the step's own first
+// heading in disagreement on the same screen.
+const STEP_LABELS = ['Photos', 'Details', 'Condition'];
 
 type Declarations = Record<string, boolean>;
 
@@ -677,7 +681,7 @@ export function SellInner({ initialStep = 0 }: { initialStep?: number } = {}) {
           : `${Math.floor(MAX_CM[tooBig.key] / CM_PER_INCH)} in`;
         return `That ${tooBig.label.toLowerCase()} measurement is over ${limit}. Check the number and the unit.`;
       }
-      if (description.trim().length < 20) return 'Add a description: a sentence or two on the material, the cut and when you would wear it.';
+      if (description.trim().length < 20) return 'Add a description: a sentence or two on the material, the cut and how it wears.';
       const banned = findBannedPhrase(`${title} ${brand} ${description}`);
       if (banned) return `Remove "${banned}" - each listing is one item, not a batch or store catalogue.`;
     }
@@ -1717,16 +1721,17 @@ function DetailsStep(props: {
 
   return (
     <div className="flex flex-col gap-12">
-      <div className="flex items-start gap-3 border-l-2 border-black pl-5">
-        <AlertTriangle className="h-4 w-4 text-black mt-0.5 shrink-0" />
-        <p className="text-sm font-normal leading-relaxed text-black">
-          One item per form. If you have five of the same thing, send them as five
-          separate submissions, because we price and buy each one on its own.
-        </p>
-      </div>
-
+      {/* The one-item rule sits on this heading rather than in a warning
+          panel above the whole step. It was the first thing on the step and
+          the loudest, an alert triangle over a rule that applies to almost
+          nobody, above the first field. Here it is attached to the fields
+          where the rule is actually broken, which is also where the
+          banned-phrase check reads from: "3 hoodies bundle" is typed into
+          What is it. */}
       <div className="flex flex-col gap-6">
-        <SectionHeading>Item details</SectionHeading>
+        <SectionHeading note="One item per form. If you have five of the same thing, send them as five separate submissions, because we price and buy each one on its own.">
+          Item details
+        </SectionHeading>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-8">
           <div className="flex flex-col gap-3">
             <FieldLabel htmlFor={`${uid}-title`}>What is it?</FieldLabel>
@@ -1771,11 +1776,17 @@ function DetailsStep(props: {
               className={ui.input} />
           </div>
         </div>
+      </div>
 
-        {/* Measurements. Placed with the item details rather than hidden behind
-            a toggle, because a listing without them is the one most likely to
-            come back. The "how" line under each field is there because most
-            people have genuinely never measured a garment before. */}
+      {/* Measurements and Description are sections in their own right, beside
+          Item details rather than inside it. They were nested in its group, so
+          two h3s sat inside a third one's block at 24px while the section
+          after them got 48px: a flat hierarchy drawn as a nested one, and the
+          reason the step read as one long undifferentiated column.
+
+          Not hidden behind a toggle, because a listing without measurements is
+          the one most likely to come back. The "how" line under each field is
+          there because most people have genuinely never measured a garment. */}
         {(measures.required.length > 0 || measures.optional.length > 0) && (
           <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-end justify-between gap-3">
@@ -1872,33 +1883,41 @@ function DetailsStep(props: {
                 })}
               </div>
             </div>
-            <TrustNote full>
-              Tag sizes aren't always accurate, especially on vintage. Measurements are what
-              stop someone buying the wrong thing and sending it back.
-            </TrustNote>
-          </div>
-        )}
+          <TrustNote full>
+            Tag sizes are not always accurate, especially on vintage. Measurements are what
+            stop someone buying the wrong thing and sending it back.
+          </TrustNote>
+        </div>
+      )}
 
-        {/* Required: it becomes the listing's description, and buyers ask
-            about material and season more than anything else a photo leaves
-            out.
+      {/* Required: it becomes the listing's description, and buyers ask
+          about material and season more than anything else a photo leaves
+          out.
 
-            This used to ask for "the brand, material, condition", and the
-            brand is the field two rows up while the condition is the next
-            step. Asking for them here is why half the catalogue says
-            everything twice and a fifth of it grades the same item two
-            different ways. The ask now names only what no column can hold. */}
-        <div className="flex flex-col gap-3">
-          <FieldLabel htmlFor={`${uid}-description`}>Description</FieldLabel>
-          {/* Two lines, not five. The long version spent three of them
-              explaining which fields exist and where they appear on the page,
-              which is the form's job and not this paragraph's. */}
-          <p className={ui.help}>
-            Mention anything the fields cannot hold: the material, the cut, how it wears,
-            where you got it. Feel free to use AI to help you write it. The more we know,
-            the closer our offer lands.
-          </p>
-          <textarea id={`${uid}-description`} value={description} onChange={(e) => setDescription(e.target.value)} rows={5}
+          This used to ask for "the brand, material, condition", and the brand
+          is the field two rows up while the condition is the next step.
+          Asking for them here is why half the catalogue says everything twice
+          and a fifth of it grades the same item two different ways. The ask
+          now names only what no column can hold.
+
+          The heading IS the label. Every other section on this step is headed
+          by an h3 and this one was headed by a field label, which is what
+          made it look like a stray field hanging off the end of Item details.
+          A label inside the h3 gives it the same weight as its neighbours and
+          still points at the textarea. */}
+      <div className="flex flex-col gap-3">
+        <h3 className={ui.sectionTitle}>
+          <label htmlFor={`${uid}-description`}>Description</label>
+        </h3>
+        {/* Two lines, not five. The long version spent three of them
+            explaining which fields exist and where they appear on the page,
+            which is the form's job and not this paragraph's. */}
+        <p className={ui.help}>
+          Mention anything the fields cannot hold: the material, the cut, how it wears,
+          where you got it. Feel free to use AI to help you write it. The more we know,
+          the closer our offer lands.
+        </p>
+        <textarea id={`${uid}-description`} value={description} onChange={(e) => setDescription(e.target.value)} rows={5}
             placeholder="e.g. Heavy loopback cotton, cut boxy through the body. Bought in Tokyo in 2019 and worn through two winters."
             className="w-full border border-black/20 p-4 text-sm focus:border-black focus:outline-none resize-none transition-colors placeholder:text-black/35" />
           {/* Live, specific and never in the way: each note quotes the words it
@@ -1906,14 +1925,13 @@ function DetailsStep(props: {
               that does, a description grading the item differently from the
               grade chosen, can only be checked on the step that holds the
               grade. */}
-          {overlaps.length > 0 && (
-            <ul className="flex flex-col gap-2 border-l-2 border-black/15 pl-4">
-              {overlaps.map((o) => (
-                <li key={o.kind} className="text-sm leading-relaxed text-black/60">{o.message}</li>
-              ))}
-            </ul>
-          )}
-        </div>
+        {overlaps.length > 0 && (
+          <ul className="flex flex-col gap-2 border-l-2 border-black/15 pl-4">
+            {overlaps.map((o) => (
+              <li key={o.kind} className="text-sm leading-relaxed text-black/60">{o.message}</li>
+            ))}
+          </ul>
+        )}
       </div>
 
       {/* Both optional, both non-binding, and neither is a price.
