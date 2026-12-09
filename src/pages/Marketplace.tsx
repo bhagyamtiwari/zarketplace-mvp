@@ -542,6 +542,10 @@ export function Marketplace() {
         <PriceFilter min={minPrice} max={maxPrice} onApply={setPrice} />
       </PanelSection>
 
+      <PanelSection title="Brand" count={brands.length}>
+        <BrandFilter counts={brandCounts} selected={brands} onToggle={(b) => toggleInList('brand', brands, b)} />
+      </PanelSection>
+
       {/* Category drives the same parameter as the tabs over the grid, so
           whichever you use, the other shows it. */}
       <PanelSection title="Category" count={category ? 1 : 0} defaultOpen>
@@ -617,9 +621,6 @@ export function Marketplace() {
         {sizeOptions.every((z) => !sizeCounts.get(z)) && !sizes.length && <p className="text-xs ink-mid">No sizes in this selection.</p>}
       </PanelSection>
 
-      <PanelSection title="Brand" count={brands.length}>
-        <BrandFilter counts={brandCounts} selected={brands} onToggle={(b) => toggleInList('brand', brands, b)} />
-      </PanelSection>
     </div>
   );
 

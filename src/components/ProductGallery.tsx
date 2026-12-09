@@ -150,14 +150,6 @@ export function ProductGallery({ images, alt }: Props) {
           ))}
         </div>
 
-        {count > 1 && (
-          <>
-            {/* Tablet widths have a pointer more often than not, and no
-                obvious swipe; a phone hides these and swipes. */}
-            <GalleryArrow side="left" onClick={() => go(-1)} />
-            <GalleryArrow side="right" onClick={() => go(1)} />
-          </>
-        )}
       </div>
 
       {count > 1 && (
@@ -208,25 +200,6 @@ export function ProductGallery({ images, alt }: Props) {
         />
       )}
     </div>
-  );
-}
-
-function GalleryArrow({ side, onClick }: { side: 'left' | 'right'; onClick: () => void }) {
-  const Icon = side === 'left' ? ChevronLeft : ChevronRight;
-  return (
-    <button
-      type="button"
-      aria-label={side === 'left' ? 'Previous image' : 'Next image'}
-      onPointerDown={(e) => e.stopPropagation()}
-      onClick={(e) => { e.stopPropagation(); onClick(); }}
-      className={cn(
-        'absolute top-1/2 -translate-y-1/2 hidden sm:flex h-10 w-10 items-center justify-center',
-        'bg-white/85 text-black transition-colors hover:bg-white',
-        side === 'left' ? 'left-3' : 'right-3',
-      )}
-    >
-      <Icon className="h-5 w-5" />
-    </button>
   );
 }
 
@@ -311,21 +284,21 @@ function ZoomView({ images, alt, index, onIndex, onClose }: {
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] bg-black/95 flex flex-col" role="dialog" aria-modal="true" aria-label={alt}>
-      <div className="flex items-center justify-between px-4 py-4 text-white">
+    <div className="fixed inset-0 z-[100] bg-zinc-100 flex flex-col" role="dialog" aria-modal="true" aria-label={alt}>
+      <div className="flex items-center justify-between px-4 py-4 text-black">
         <span className="text-[11px] font-black uppercase tracking-[0.3em] ink-mid">
           {index + 1} / {images.length}
         </span>
         <div className="flex items-center gap-1">
           <button type="button" aria-label="Zoom out" onClick={() => setZoom(scale - 0.75)}
-            className="p-3 hover:text-white disabled:opacity-30" disabled={scale <= MIN}>
+            className="p-3 hover:text-black/60 disabled:opacity-25" disabled={scale <= MIN}>
             <Minus className="h-4 w-4" />
           </button>
           <button type="button" aria-label="Zoom in" onClick={() => setZoom(scale + 0.75)}
-            className="p-3 hover:text-white disabled:opacity-30" disabled={scale >= MAX}>
+            className="p-3 hover:text-black/60 disabled:opacity-25" disabled={scale >= MAX}>
             <Plus className="h-4 w-4" />
           </button>
-          <button type="button" aria-label="Close" onClick={onClose} className="p-3 text-white hover:text-white/70">
+          <button type="button" aria-label="Close" onClick={onClose} className="p-3 text-black hover:text-black/60">
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -338,11 +311,11 @@ function ZoomView({ images, alt, index, onIndex, onClose }: {
         {images.length > 1 && (
           <>
             <button type="button" aria-label="Previous image" onClick={() => go(-1)}
-              className="absolute left-3 top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 items-center justify-center bg-white/15 text-white hover:bg-white/30 sm:flex">
+              className="absolute left-3 top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 items-center justify-center bg-black/5 text-black transition-colors hover:bg-black/10 sm:flex">
               <ChevronLeft className="h-5 w-5" />
             </button>
             <button type="button" aria-label="Next image" onClick={() => go(1)}
-              className="absolute right-3 top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 items-center justify-center bg-white/15 text-white hover:bg-white/30 sm:flex">
+              className="absolute right-3 top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 items-center justify-center bg-black/5 text-black transition-colors hover:bg-black/10 sm:flex">
               <ChevronRight className="h-5 w-5" />
             </button>
           </>
@@ -375,7 +348,7 @@ function ZoomView({ images, alt, index, onIndex, onClose }: {
             <button key={i} type="button" aria-label={`Image ${i + 1}`}
               onClick={() => { onIndex(i); reset(); }}
               className={cn('h-1.5 rounded-full transition-all',
-                i === index ? 'w-6 bg-white' : 'w-1.5 bg-white/35 hover:bg-white/60')} />
+                i === index ? 'w-6 bg-black' : 'w-1.5 bg-black/25 hover:bg-black/50')} />
           ))}
         </div>
       )}

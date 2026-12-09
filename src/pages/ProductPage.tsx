@@ -228,23 +228,23 @@ export function ProductPage() {
         .eq('category', listing.category ?? '')
         .neq('id', listing.id)
         .order('created_at', { ascending: false })
-        .limit(8);
+        .limit(16);
       if (cancelled) return;
       const picks = (sameCategory as Listing[] | null) ?? [];
       rememberListings(picks);
-      if (picks.length >= 4) { setYouMayLike(picks.slice(0, 4)); return; }
+      if (picks.length >= 8) { setYouMayLike(picks.slice(0, 12)); return; }
 
       const { data: fallback } = await supabasePublic
         .from('public_listings')
         .select('*')
         .neq('id', listing.id)
         .order('created_at', { ascending: false })
-        .limit(8);
+        .limit(16);
       if (cancelled) return;
       const seen = new Set(picks.map((l) => l.id));
       const merged = [...picks, ...((fallback as Listing[] | null) ?? []).filter((l) => !seen.has(l.id))];
       rememberListings(merged);
-      setYouMayLike(merged.slice(0, 4));
+      setYouMayLike(merged.slice(0, 12));
     })();
     return () => { cancelled = true; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -276,7 +276,7 @@ export function ProductPage() {
   // sees, and is not counted.
   if (loading) {
     return (
-      <div className="mx-auto max-w-[1600px] min-h-[220vh] px-4 sm:px-6 lg:px-8 pt-24 sm:pt-32" aria-busy="true">
+      <div className="mx-auto max-w-[1400px] min-h-[220vh] px-4 sm:px-6 lg:px-8 pt-24 sm:pt-32" aria-busy="true">
         <Loading className="pt-24" iconClassName="h-8 w-8" />
       </div>
     );
@@ -373,7 +373,7 @@ export function ProductPage() {
   };
 
   return (
-    <div className="mx-auto max-w-[1600px] px-4 sm:px-6 lg:px-8 pt-24 sm:pt-32 pb-28 sm:pb-20">
+    <div className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8 pt-24 sm:pt-32 pb-28 sm:pb-20">
       <Link to="/browse" className="inline-flex items-center gap-2 text-sm font-medium text-black hover:underline underline-offset-4 mb-6 sm:mb-10">
         <ArrowLeft className="h-4 w-4" /> Back to browse
       </Link>
@@ -383,7 +383,7 @@ export function ProductPage() {
           looked worse than they are: an even split put you close enough to
           see every thread before you had decided you were interested. */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
-        <div className="lg:col-span-5">
+        <div className="lg:col-span-6">
           {listing.is_sold ? (
             <div className="relative [&_img]:grayscale [&_img]:opacity-60">
               <ProductGallery images={images} alt={listing.title} />
@@ -406,7 +406,7 @@ export function ProductPage() {
           initial={fadeRise.initial}
           animate={fadeRise.animate}
           transition={fadeRise.transition}
-          className="lg:col-span-7 lg:max-w-[38rem] lg:sticky lg:self-start flex flex-col"
+          className="lg:col-span-6 lg:max-w-[40rem] lg:sticky lg:self-start flex flex-col"
           style={{ top: infoTop }}
         >
           {/* Instant Ship first, as a sign: it is the one thing that differs
@@ -793,11 +793,25 @@ export function ProductPage() {
               View All
             </Link>
           </div>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-10">
+          {/* A row you push, not a grid that stops at four. On one-of-one
+              stock the next thing someone wants is rarely in the first four,
+              and a shelf that runs off the edge says there is more without
+              spending a screen saying it. The bar is hidden because the cards
+              themselves are the affordance; it still scrolls by wheel, trackpad,
+              touch and keyboard. */}
+          <ul
+            className="flex gap-x-6 overflow-x-auto pb-2 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            style={{ scrollbarWidth: 'none' }}
+          >
             {youMayLike.map((l) => (
-              <ListingCard key={l.id} listing={l} />
+              <li
+                key={l.id}
+                className="w-[46%] sm:w-[31%] lg:w-[23%] xl:w-[19%] shrink-0 snap-start"
+              >
+                <ListingCard listing={l} />
+              </li>
             ))}
-          </div>
+          </ul>
         </section>
       )}
 

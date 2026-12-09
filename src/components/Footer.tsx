@@ -172,11 +172,11 @@ export function Footer() {
       <div className="mx-auto max-w-[1600px] px-6 sm:px-10 lg:px-16 xl:px-24">
         {/* The four errands, then Connect, where the social links read as
             named links like every other column rather than four loose marks.
-            Spread with equal gaps, so the first column starts at the left
-            padding and the last ends at the right padding. Equal grid cells
-            left the short last column well short of the right edge, and the
-            whole block looked pushed to the left. */}
-        <div className="hidden md:grid md:grid-cols-3 md:gap-x-10 md:gap-y-12 lg:flex lg:justify-between">
+            Five equal cells, so every gap between columns is the same width.
+            Spreading them with justify-between made the gaps depend on how
+            wide each column's longest link happened to be, which is why the
+            space after Shop looked bigger than the space after Company. */}
+        <div className="hidden md:grid md:grid-cols-3 md:gap-x-10 md:gap-y-12 lg:grid-cols-5 lg:gap-x-10">
           <FooterColumnBlock column={SHOP} />
           <FooterColumnBlock column={SELLING} />
           <FooterColumnBlock column={HELP} />
