@@ -460,7 +460,7 @@ export function ShipNowCard({ listing, offer, shipment, onChanged }: {
             <>Look out for your prepaid label by email or WhatsApp.</>
           )}
         </Step>
-        <Step n={3}>A courier collects it from your door, usually within 48 hours.</Step>
+        <Step n={3}>A courier collects it from your door, usually within 48 to 72 hours.</Step>
       </ol>
 
       {payout && (

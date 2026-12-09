@@ -50,6 +50,18 @@ export function parseInline(line: string): Run[] {
   };
 
   while (i < line.length) {
+    // Three before two before one. The editor emits *** for text that is
+    // both, and "**" taken first out of "***x***" would end the bold run on
+    // the wrong asterisk.
+    if (line.slice(i, i + 3) === '***') {
+      const end = line.indexOf('***', i + 3);
+      if (end > i + 3) {
+        flush();
+        runs.push({ text: line.slice(i + 3, end), bold: true, italic: true });
+        i = end + 3;
+        continue;
+      }
+    }
     const two = line.slice(i, i + 2);
     if (two === '**') {
       const end = line.indexOf('**', i + 2);
@@ -128,4 +140,102 @@ export function richTextToPlain(src: string): string {
     .replace(/\*\*(.+?)\*\*/g, '$1')
     .replace(/\*(.+?)\*/g, '$1')
     .trim();
+}
+
+function escapeHtml(s: string): string {
+  return s.replace(/[&<>"]/g, (c) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string
+  ));
+}
+
+/**
+ * The markers as the HTML the editor box is seeded with. Every character of
+ * the vendor's own text is escaped first, so this builds markup out of the
+ * grammar above and never out of anything they typed.
+ *
+ * Only components/RichTextArea uses it. The product page renders through
+ * React elements instead and touches no HTML at all.
+ */
+export function richTextToHtml(src: string): string {
+  const blocks = parseBlocks(src);
+  if (blocks.length === 0) return '<p><br></p>';
+  return blocks.map((b) => {
+    const inner = b.lines.map((line) => (
+      parseInline(line).map((r) => {
+        const t = escapeHtml(r.text);
+        if (r.bold && r.italic) return `<strong><em>${t}</em></strong>`;
+        if (r.bold) return `<strong>${t}</strong>`;
+        if (r.italic) return `<em>${t}</em>`;
+        return t;
+      }).join('') || '<br>'
+    )).join('<br>');
+    if (b.kind === 'heading') return `<h3>${inner}</h3>`;
+    if (b.kind === 'subheading') return `<h4>${inner}</h4>`;
+    return `<p>${inner}</p>`;
+  }).join('');
+}
+
+// ---------------------------------------------------------------------------
+// Reading an editor box back into the grammar above.
+//
+// Lives here rather than in the component so it can be tested without a DOM:
+// everything below touches only nodeType, tagName, childNodes and
+// textContent, which a plain object can stand in for.
+// ---------------------------------------------------------------------------
+
+/** DOM nodeType values. Named, because `Node` is a browser-only global. */
+const TEXT_NODE = 3;
+const ELEMENT_NODE = 1;
+/** The space a contenteditable inserts when it pads a line. */
+const NBSP = '\u00a0';
+
+/** The shape of a DOM node this reads. The real thing satisfies it. */
+export interface ReadableNode {
+  nodeType: number;
+  tagName?: string;
+  textContent?: string | null;
+  childNodes: ArrayLike<ReadableNode>;
+}
+
+/** One node's text, wrapped in whatever emphasis encloses it. */
+function toMarkers(node: ReadableNode, bold = false, italic = false): string {
+  if (node.nodeType === TEXT_NODE) {
+    // A contenteditable pads with non-breaking spaces; they are spaces.
+    const t = (node.textContent ?? '').replace(new RegExp(NBSP, 'g'), ' ');
+    if (!t) return '';
+    if (bold && italic) return `***${t}***`;
+    if (bold) return `**${t}**`;
+    if (italic) return `*${t}*`;
+    return t;
+  }
+  if (node.nodeType !== ELEMENT_NODE) return '';
+  const tag = (node.tagName ?? '').toLowerCase();
+  if (tag === 'br') return '\n';
+  const b = bold || tag === 'b' || tag === 'strong';
+  const i = italic || tag === 'i' || tag === 'em';
+  return Array.from(node.childNodes).map((c) => toMarkers(c, b, i)).join('');
+}
+
+/**
+ * The box as the stored string. Block tags become the heading markers, a
+ * <br> becomes a line break, and anything else the browser left behind
+ * contributes its text and nothing more.
+ */
+export function serialise(root: ReadableNode): string {
+  const out: string[] = [];
+  for (const node of Array.from(root.childNodes)) {
+    if (node.nodeType === TEXT_NODE) {
+      const t = (node.textContent ?? '').replace(new RegExp(NBSP, 'g'), ' ');
+      if (t.trim()) out.push(t);
+      continue;
+    }
+    if (node.nodeType !== ELEMENT_NODE) continue;
+    const tag = (node.tagName ?? '').toLowerCase();
+    if (tag === 'br') { out.push(''); continue; }
+    const inner = toMarkers(node);
+    const prefix = tag === 'h3' ? '## ' : tag === 'h4' ? '### ' : '';
+    const lines = inner === '\n' || inner === '' ? [''] : inner.split('\n');
+    lines.forEach((line, k) => out.push(k === 0 ? prefix + line : line));
+  }
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }

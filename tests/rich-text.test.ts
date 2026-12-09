@@ -3,7 +3,7 @@
 // sentence a vendor wrote about measurements.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseInline, parseBlocks, richTextToPlain } from '../src/lib/richText.ts';
+import { parseInline, parseBlocks, richTextToPlain, richTextToHtml, serialise } from '../src/lib/richText.ts';
 
 test('bold and italic come out as runs, not markup', () => {
   assert.deepEqual(parseInline('a **b** c'), [
@@ -68,4 +68,72 @@ test('html in a description is never markup, only characters', () => {
   const evil = '<script>alert(1)</script>';
   assert.deepEqual(parseInline(evil), [{ text: evil }]);
   assert.equal(richTextToPlain(evil), evil);
+});
+
+test('bold-and-italic round-trips through the editor marker', () => {
+  assert.deepEqual(parseInline('***both***'), [{ text: 'both', bold: true, italic: true }]);
+});
+
+test('the editor seed escapes the vendor text before it builds any markup', () => {
+  const html = richTextToHtml('## <script>alert(1)</script>');
+  assert.ok(html.includes('&lt;script&gt;'), html);
+  assert.ok(!html.includes('<script>'), html);
+});
+
+test('the editor seed turns the three sizes into the three tags', () => {
+  assert.equal(richTextToHtml('## A'), '<h3>A</h3>');
+  assert.equal(richTextToHtml('### B'), '<h4>B</h4>');
+  assert.equal(richTextToHtml('C'), '<p>C</p>');
+  assert.equal(richTextToHtml(''), '<p><br></p>');
+});
+
+// --- Reading the editor box back out -------------------------------------
+// Plain objects standing in for DOM nodes: serialise reads nothing else.
+const txt = (s: string) => ({ nodeType: 3, textContent: s, childNodes: [] });
+const el = (tagName: string, ...childNodes: any[]) => ({ nodeType: 1, tagName, childNodes });
+
+test('the three block tags become the three markers', () => {
+  assert.equal(serialise(el('div', el('h3', txt('Fit')))), '## Fit');
+  assert.equal(serialise(el('div', el('h4', txt('Fit')))), '### Fit');
+  assert.equal(serialise(el('div', el('p', txt('Fit')))), 'Fit');
+});
+
+test('bold and italic come back as markers whichever tag the browser used', () => {
+  assert.equal(serialise(el('div', el('p', txt('a '), el('b', txt('b'))))), 'a **b**');
+  assert.equal(serialise(el('div', el('p', el('strong', txt('b'))))), '**b**');
+  assert.equal(serialise(el('div', el('p', el('i', txt('i'))))), '*i*');
+  assert.equal(serialise(el('div', el('p', el('em', txt('i'))))), '*i*');
+});
+
+test('bold inside a heading keeps both', () => {
+  assert.equal(serialise(el('div', el('h3', txt('Fit '), el('b', txt('notes'))))), '## Fit **notes**');
+});
+
+test('nested bold and italic survive the round trip', () => {
+  const out = serialise(el('div', el('p', el('b', el('em', txt('both'))))));
+  assert.equal(out, '***both***');
+  assert.deepEqual(parseInline(out), [{ text: 'both', bold: true, italic: true }]);
+});
+
+test('a br inside a block is a line break, not a paragraph', () => {
+  assert.equal(serialise(el('div', el('p', txt('one'), el('br'), txt('two')))), 'one\ntwo');
+});
+
+test('an empty box serialises to nothing at all', () => {
+  assert.equal(serialise(el('div', el('p', el('br')))), '');
+  assert.equal(serialise(el('div')), '');
+});
+
+test('a span the browser left behind contributes its text and no markers', () => {
+  assert.equal(serialise(el('div', el('p', el('span', txt('plain'))))), 'plain');
+});
+
+test('what the editor writes is what the product page reads', () => {
+  const stored = serialise(el('div',
+    el('h3', txt('Fit')),
+    el('p', txt('Runs '), el('b', txt('big')), txt('. 56 * 72 cm flat.')),
+  ));
+  assert.equal(stored, '## Fit\nRuns **big**. 56 * 72 cm flat.');
+  assert.deepEqual(parseBlocks(stored).map((b) => b.kind), ['heading', 'paragraph']);
+  assert.equal(richTextToPlain(stored), 'Fit\nRuns big. 56 * 72 cm flat.');
 });

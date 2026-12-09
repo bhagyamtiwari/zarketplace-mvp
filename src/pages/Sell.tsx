@@ -109,7 +109,7 @@ const WHAT_HAPPENS_NEXT: Array<{ title: string; points: string[] }> = [
   {
     title: 'When it is bought, we send you a free prepaid label',
     points: [
-      'By email or WhatsApp. A courier collects it from your door, usually within 48 hours.',
+      'By email or WhatsApp. A courier collects it from your door, usually within 48 to 72 hours.',
       'Hand it over within 5 days, and send the exact item in your photos.',
     ],
   },
@@ -1259,7 +1259,7 @@ function WhatWeBuy() {
         </div>
       </div>
       <Note>
-        Brands that do well here: {BRANDS_WE_WANT}. Not sure? Send it and we will tell you.
+        Brands that do well here: {BRANDS_WE_WANT}. Not sure? Submit it and we will tell you.
       </Note>
     </div>
   );
@@ -1271,25 +1271,26 @@ function WhatWeBuy() {
 // written rules rather than to a row of broken-image icons, and BT can add
 // the assets one at a time without a code change each time.
 //
-// One garment, four ways, and only one of them works. The set used to be
-// three unrelated photographs, which left the vendor comparing a good shot
-// of one thing against a bad shot of another and guessing what the
-// difference was meant to be. Same hoodie in all four, so the only variable
-// is the photograph.
+// Two sets of three, -m and -w. A good photo is read against whatever the
+// vendor owns, and one set alone quietly says which wardrobe we are after.
+// Both good shots lead, so the first thing on the step is what to do rather
+// than four ways of getting it wrong.
 //
-// Served from public/seller-photos as 800px jpgs: the originals are ~1240px
-// PNGs at about 2 MB each, which is a fifth of the page budget spent on four
-// thumbnails that render at roughly 150px.
+// Served from public/seller-photos as 800px jpgs: the women's originals are
+// ~1240px PNGs at about 2 MB each, which is a fifth of the page budget spent
+// on thumbnails that render at roughly 150px.
 //
-// Sentences, and short enough to sit on one line under a quarter of the
+// Sentences, and short enough to sit on one line under a third of the
 // column.
 const PHOTOROOM_URL = 'https://www.photoroom.com/tools/background-remover';
 
 const PHOTO_EXAMPLES: Array<{ src: string; caption: string; good: boolean }> = [
-  { src: '/seller-photos/photo-good.jpg', caption: 'Lay it flat in daylight.', good: true },
-  { src: '/seller-photos/photo-bad-bed.jpg', caption: 'Not crumpled on a bed.', good: false },
-  { src: '/seller-photos/photo-bad-hanger.jpg', caption: 'Not on a hanger in dim light.', good: false },
-  { src: '/seller-photos/photo-bad-selfie.jpg', caption: 'Not worn in a mirror.', good: false },
+  { src: '/seller-photos/photo-good-m.jpg', caption: 'Lay it flat in daylight.', good: true },
+  { src: '/seller-photos/photo-good-w.jpg', caption: 'Plain background, whole item.', good: true },
+  { src: '/seller-photos/photo-bad-clutter-m.jpg', caption: 'Not crumpled in dim light.', good: false },
+  { src: '/seller-photos/photo-bad-bed-w.jpg', caption: 'Not among other things.', good: false },
+  { src: '/seller-photos/photo-bad-selfie-m.jpg', caption: 'Not a mirror selfie.', good: false },
+  { src: '/seller-photos/photo-bad-selfie-w.jpg', caption: 'Not worn, not in a mirror.', good: false },
 ];
 
 // "We will ask again", not "we will reject you". MODEL.md section 9 rejects
@@ -1308,7 +1309,7 @@ function PhotoExamples() {
   return (
     <div className="flex flex-col gap-5">
       {shown.length > 0 && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {shown.map((ex) => (
             <figure key={ex.src} className="flex flex-col gap-2">
               {/* 3:4, not square. BrandKit fixes the product ratio at 3:4
@@ -1515,29 +1516,14 @@ function PhotosStep({ photos, onAdd, onDropFiles, onRemove, onUseOriginal, onMov
   return (
     <div className="flex flex-col gap-12" {...drop.bind}>
       {/* No heading. This step contains one thing, and the stepper directly
-          above already calls it Photos. Steps 2 and 3 hold several sections
-          each, so those keep their headings.
+          above already calls it Photos.
 
-          Once past the gate, the short version: the argument has been read,
-          and what is wanted at the upload slots is the reminder, not the
-          case. Says the quiet part out loud, because vendors otherwise assume
-          their phone photos are the problem and give up. They are not. */}
-      {understood && (
-        <Note>
-          Daylight, plain background, item flat.{' '}
-          <a
-            href={PHOTOROOM_URL}
-            target="_blank"
-            rel="noreferrer noopener"
-            className="underline underline-offset-4"
-          >
-            Photoroom
-          </a>{' '}
-          will clean up the background for free.
-        </Note>
-      )}
-
-      <PhotoExamples />
+          Past the gate this is the upload slots and the count, nothing else.
+          The examples and a reminder of the rules both used to stay on
+          screen, so answering "Yes, I understand" left you looking at the
+          same page with a sentence removed, reading the argument you had
+          just agreed with for a second time. */}
+      {!understood && <PhotoExamples />}
 
       {/* A gate, not a tick box buried in a form. The examples are the whole
           quality control on a listing, and they were scrollable past: people
@@ -1554,8 +1540,11 @@ function PhotosStep({ photos, onAdd, onDropFiles, onRemove, onUseOriginal, onMov
           field in a column of fields. */}
       {!understood ? (
         <div className="flex flex-col gap-8">
+          {/* The examples above have already said what a good photo looks
+              like. This is the ask, not a second description of them. */}
           <p className="text-sm leading-relaxed">
-            Make yours look like the one marked good. Bad photos mean a lower offer.{' '}
+            Please take your time over the photos. Bad ones usually mean a lower
+            offer, and better photos lead to better payouts.{' '}
             <a
               href={PHOTOROOM_URL}
               target="_blank"

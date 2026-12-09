@@ -107,6 +107,26 @@ export function ProductGallery({ images, alt }: Props) {
           promised a frame there was none of. One frame, one behaviour, and
           the arrows now mean what they say. */}
       <div className="flex flex-col gap-2 lg:flex-row-reverse lg:items-start lg:gap-3">
+      {/* The arrows sit beside the photograph, not on it. They were an
+          overlay, which meant the one thing a buyer came to look at had two
+          buttons parked on top of it, and on a pale garment the white pills
+          needed a blur behind them to stay visible at all. Out here they
+          need no scrim, and the image is whole.
+
+          Below sm they are gone and the swipe is the control: two 40px
+          buttons either side of a phone-width frame is a tenth of the
+          photograph spent on something a thumb already does. */}
+      <div className="flex items-center gap-1 sm:gap-2 lg:flex-1 lg:min-w-0">
+      {count > 1 && (
+        <button
+          type="button"
+          aria-label="Previous image"
+          onClick={() => go(-1)}
+          className="hidden h-10 w-10 shrink-0 items-center justify-center text-black transition-colors hover:bg-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-black sm:flex"
+        >
+          <ChevronLeft className="h-5 w-5" />
+        </button>
+      )}
       <div
         ref={frameRef}
         tabIndex={0}
@@ -118,7 +138,7 @@ export function ProductGallery({ images, alt }: Props) {
         onPointerUp={onPointerUp}
         onPointerCancel={() => { gesture.current = null; setDragX(0); setDragging(false); }}
         onContextMenu={(e) => e.preventDefault()}
-        className="group/frame relative overflow-hidden bg-zinc-100 touch-pan-y select-none outline-none focus-visible:ring-2 focus-visible:ring-black cursor-zoom-in lg:flex-1 lg:min-w-0"
+        className="group/frame relative min-w-0 flex-1 overflow-hidden bg-zinc-100 touch-pan-y select-none outline-none focus-visible:ring-2 focus-visible:ring-black cursor-zoom-in"
         style={{ ...PROTECT, aspectRatio: String(ratio) }}
       >
         {/* One rail carrying every image, moved as a unit. The old version
@@ -151,36 +171,17 @@ export function ProductGallery({ images, alt }: Props) {
           ))}
         </div>
 
-        {/* Back on the photograph, at BT's call. They were taken off it once
-            because an overlay sits on the garment you came to look at; the
-            answer to that is not to hide them but to keep them off the middle
-            of the frame and quiet until wanted. Small, at the edges, and they
-            stop the press reaching the frame underneath, which would open the
-            zoom instead of turning the page. */}
-        {count > 1 && (
-          <>
-            {([[-1, 'Previous image', 'left-2'], [1, 'Next image', 'right-2']] as const).map(
-              ([dir, label, side]) => (
-                <button
-                  key={label}
-                  type="button"
-                  aria-label={label}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={(e) => { e.stopPropagation(); go(dir); }}
-                  className={cn(
-                    'absolute top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center',
-                    'rounded-full bg-white/85 text-black backdrop-blur-sm transition',
-                    'hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-black',
-                    'opacity-0 focus-visible:opacity-100 group-hover/frame:opacity-100 sm:opacity-100',
-                    side,
-                  )}
-                >
-                  {dir === -1 ? <ChevronLeft className="h-5 w-5" /> : <ChevronRight className="h-5 w-5" />}
-                </button>
-              ),
-            )}
-          </>
-        )}
+      </div>
+      {count > 1 && (
+        <button
+          type="button"
+          aria-label="Next image"
+          onClick={() => go(1)}
+          className="hidden h-10 w-10 shrink-0 items-center justify-center text-black transition-colors hover:bg-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-black sm:flex"
+        >
+          <ChevronRight className="h-5 w-5" />
+        </button>
+      )}
       </div>
 
       {count > 1 && (

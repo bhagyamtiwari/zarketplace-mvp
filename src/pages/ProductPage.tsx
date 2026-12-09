@@ -218,7 +218,7 @@ export function ProductPage() {
     }
   }, [listing, navigate]);
 
-  // "You might like": same category first, backfilled with newest listings
+  // "More like this": same category first, backfilled with newest listings
   // so the section is never empty while supply is thin.
   const [youMayLike, setYouMayLike] = React.useState<Listing[]>([]);
   React.useEffect(() => {
@@ -565,19 +565,19 @@ export function ProductPage() {
             )}
           </div>
 
-          {/* Under the buttons and the only thing there. Left-aligned and
-              set as one short paragraph beside the mark: centred over four
-              lines it took as much room as the buttons it follows, which is
-              more weight than a reassurance needs. */}
+          {/* Under the buttons and the only thing there. A promise this
+              page keeps in one line: the long version ran to three lines in
+              a bordered box and took up as much of the column as the buy
+              buttons above it, which is more weight than a reassurance
+              needs. The detail is a click away and always was. */}
           <Link
             to="/buyer-protection"
-            className="group mt-4 flex items-start gap-3 border border-black/20 px-4 py-3 transition-colors hover:border-black"
+            className="group mt-4 flex items-center gap-2.5 border border-black/15 px-3 py-2.5 transition-colors hover:border-black"
           >
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-            <span className="text-xs leading-relaxed">
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+            <span className="text-xs leading-snug">
               <span className="font-bold">Buyer Protection.</span>{' '}
-              Not as described, or the wrong item? Tell us within 7 days of delivery and you get a full refund.{' '}
-              <span className="font-bold underline underline-offset-2 decoration-black/30 group-hover:decoration-black">How it works</span>
+              Not as described? Full refund within 7 days.
             </span>
           </Link>
 
@@ -791,7 +791,7 @@ export function ProductPage() {
       {youMayLike.length > 0 && (
         <section className="mt-16 sm:mt-24 pt-10 sm:pt-12 border-t border-black/5">
           <div className="flex items-end justify-between gap-4 mb-8">
-            <h2 className="text-2xl sm:text-3xl font-black tracking-tighter uppercase leading-none">You might like</h2>
+            <h2 className="text-2xl sm:text-3xl font-black tracking-tighter uppercase leading-none">More like this</h2>
             <Link to="/browse" className="shrink-0 text-[11px] font-black uppercase tracking-[0.2em] border-b-2 border-black pb-1">
               View All
             </Link>
@@ -801,7 +801,7 @@ export function ProductPage() {
               The bar under it is the affordance: cards running off the edge
               are only a hint, and on macOS the browser's own bar stays hidden
               until the scroll it was meant to invite. */}
-          <ScrollRow label="You might like">
+          <ScrollRow label="More like this">
             {youMayLike.map((l) => (
               <li
                 key={l.id}
