@@ -249,7 +249,13 @@ function buildTags(l: PublicListing, total: number, canonical: string): string {
   // about them.
   const photo = l.image_url?.startsWith('http') ? l.image_url : FALLBACK_IMAGE;
   const card = socialCardUrl(photo);
-  const image = card ?? photo;
+  // Absolute, and on our own domain: a link pasted into WhatsApp should not
+  // show where the file is kept either. Mirrors ownDomainUrl() in
+  // src/lib/images.ts, which cannot be imported here.
+  const image = (card ?? photo).replace(
+    /^https?:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/listing-images\//i,
+    'https://www.zarketplace.com/i/',
+  );
 
   return [
     `<title>${escapeHtml(title)} | zarketplace</title>`,

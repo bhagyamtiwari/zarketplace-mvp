@@ -34,6 +34,24 @@ const VARIANT_QUALITY: Record<ImageVariant, number> = {
 // Matches the -<width>.<ext> suffix this pipeline writes.
 const VARIANT_SUFFIX_RE = /-(?:400|800|1600)\.(webp|jpe?g|png)$/i;
 
+// Photographs are served from our own domain rather than straight out of the
+// storage bucket, so an address a buyer copies out of the page reads
+// zarketplace.com and not the name of a vendor we happen to use. `/i/<path>`
+// is rewritten to the bucket at the edge; see the rewrite in vercel.json and
+// the matching dev proxy in vite.config.ts.
+//
+// Done here, at render, rather than at upload: the absolute storage URL is
+// what is already written on every listing we have, so translating on the way
+// out covers the old ones too and needs no migration. Nothing about this is a
+// security measure. The project URL and the publishable key are in the bundle
+// by design and row-level security is what protects the data. This is about
+// looking like one company rather than three.
+const STORAGE_PUBLIC_RE = /^https?:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/listing-images\//i;
+
+export function ownDomainUrl(url: string): string {
+  return url.replace(STORAGE_PUBLIC_RE, '/i/');
+}
+
 // Unsplash photos (the demo stock) are resized by Unsplash itself: the width
 // is a query parameter. Without this every demo card fetched a 1200px photo,
 // even on a phone showing it 180px wide.
@@ -62,8 +80,8 @@ export function variantUrl(url: string | null | undefined, variant: ImageVariant
   if (!url) return '';
   if (isUnsplash(url)) return unsplashAt(url, VARIANT_WIDTH[variant]);
   const m = url.match(VARIANT_SUFFIX_RE);
-  if (!m) return url;
-  return url.replace(VARIANT_SUFFIX_RE, `-${VARIANT_WIDTH[variant]}.${m[1]}`);
+  if (!m) return ownDomainUrl(url);
+  return ownDomainUrl(url.replace(VARIANT_SUFFIX_RE, `-${VARIANT_WIDTH[variant]}.${m[1]}`));
 }
 
 /**

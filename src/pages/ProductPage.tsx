@@ -484,8 +484,117 @@ export function ProductPage() {
             />
           )}
 
-          {/* The facts, as a spec list: label, then value, no rules between. */}
-          <dl className="mt-8 grid grid-cols-[6.5rem_1fr] gap-x-4 gap-y-3 text-sm">
+          {/* Size and condition before the buttons, because they are the two
+              facts that decide the purchase rather than describe it. They
+              appear again in the list below, which is where someone goes to
+              check rather than to decide. */}
+          <p className="mt-4 text-sm">
+            <span className="font-bold">{listing.size_type || 'One size'}</span>
+            {listing.condition && (
+              <>
+                <span aria-hidden className="px-2 ink-mid">/</span>
+                <span className="font-bold">{listing.condition}</span>
+              </>
+            )}
+          </p>
+
+          <div className="mt-8 flex flex-col gap-3">
+            {listing.status !== 'approved' ? (
+              <div className="flex flex-col gap-1 border-t border-black pt-4">
+                <span className="text-[15px] font-bold">
+                  {listing.status === 'pending' ? 'Not on sale yet' : 'Not available'}
+                </span>
+                <p className="text-sm leading-relaxed">
+                  {listing.is_mine === true
+                    ? 'We are looking at this item. It goes on sale once you accept our offer, and nobody can buy it before then.'
+                    : 'This item is not on sale yet.'}
+                </p>
+              </div>
+            ) : isDemo ? (
+              <div className="flex flex-col gap-1 border-t border-black pt-4">
+                <span className="text-[15px] font-bold">Demo item, not for sale</span>
+                <span className="text-sm">It shows how pieces look on zarketplace. Real stock is on its way.</span>
+              </div>
+            ) : listing.is_sold ? (
+              <div className="w-full border border-black py-5 text-center text-xs font-black uppercase tracking-[0.3em]">
+                Sold
+              </div>
+            ) : profile?.is_admin ? (
+              // The admin preview. The database refuses an admin's order
+              // anyway; this says so before anyone tries.
+              <div className="flex flex-col gap-1 border-t border-black pt-4">
+                <span className="text-[15px] font-bold">Admin preview</span>
+                <span className="text-sm">Admin accounts cannot buy. Use a customer account to test a purchase.</span>
+              </div>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={handleBuyNow}
+                  className="press-wide w-full bg-black py-5 text-center text-xs font-black uppercase tracking-[0.3em] text-white transition-colors hover:bg-zinc-800"
+                >
+                  Buy it now
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (has(listing.id)) { navigate('/cart'); return; }
+                    setCartMsg(null);
+                    // No account needed to fill a cart: it is kept on this
+                    // device and moves to the account at sign-in, which is
+                    // asked for at checkout.
+                    await add(listing);
+                    setCartMsg('Added to cart');
+                  }}
+                  className="press-wide w-full border border-black py-5 text-center text-xs font-black uppercase tracking-[0.3em] text-black transition-colors hover:bg-black hover:text-white"
+                >
+                  {has(listing.id) ? 'In cart, view cart' : 'Add to cart'}
+                </button>
+                {/* Putting something in the cart changed one line of the page
+                    and changed it between two frames. It arrives now, and it
+                    is announced: role="status" so the confirmation reaches a
+                    screen reader too, which is the same silence in another
+                    form. */}
+                <AnimatePresence initial={false}>
+                  {cartMsg && (
+                    <motion.p
+                      role="status"
+                      initial={{ opacity: 0, y: -6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: DUR.micro, ease: EASE }}
+                      className="flex items-center gap-2 text-sm font-bold"
+                    >
+                      <Check aria-hidden className="h-4 w-4" strokeWidth={2.5} />
+                      {cartMsg}
+                    </motion.p>
+                  )}
+                </AnimatePresence>
+              </>
+            )}
+          </div>
+
+          {/* Under the buttons and the only thing there. Left-aligned and
+              set as one short paragraph beside the mark: centred over four
+              lines it took as much room as the buttons it follows, which is
+              more weight than a reassurance needs. */}
+          <Link
+            to="/buyer-protection"
+            className="group mt-4 flex items-start gap-3 border border-black/20 px-4 py-3 transition-colors hover:border-black"
+          >
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
+            <span className="text-xs leading-relaxed">
+              <span className="font-bold">Buyer Protection.</span>{' '}
+              Not as described, or the wrong item? Tell us within 7 days of delivery and you get a full refund.{' '}
+              <span className="font-bold underline underline-offset-2 decoration-black/30 group-hover:decoration-black">How it works</span>
+            </span>
+          </Link>
+
+
+          {/* The facts, as a spec list: label, then value, no rules between.
+              Below the buttons: this is reference, read by someone who has
+              already decided to take the item seriously. */}
+          <dl className="mt-10 grid grid-cols-[6.5rem_1fr] gap-x-4 gap-y-3 text-sm">
             {listing.brand && (
               <>
                 <dt>Brand</dt>
@@ -617,97 +726,6 @@ export function ProductPage() {
             <dd className="font-bold">{listing.sku || `ZKT-${listing.id.slice(0, 8).toUpperCase()}`}</dd>
           </dl>
 
-          <div className="mt-8 flex flex-col gap-3">
-            {listing.status !== 'approved' ? (
-              <div className="flex flex-col gap-1 border-t border-black pt-4">
-                <span className="text-[15px] font-bold">
-                  {listing.status === 'pending' ? 'Not on sale yet' : 'Not available'}
-                </span>
-                <p className="text-sm leading-relaxed">
-                  {listing.is_mine === true
-                    ? 'We are looking at this item. It goes on sale once you accept our offer, and nobody can buy it before then.'
-                    : 'This item is not on sale yet.'}
-                </p>
-              </div>
-            ) : isDemo ? (
-              <div className="flex flex-col gap-1 border-t border-black pt-4">
-                <span className="text-[15px] font-bold">Demo item, not for sale</span>
-                <span className="text-sm">It shows how pieces look on zarketplace. Real stock is on its way.</span>
-              </div>
-            ) : listing.is_sold ? (
-              <div className="w-full border border-black py-5 text-center text-xs font-black uppercase tracking-[0.3em]">
-                Sold
-              </div>
-            ) : profile?.is_admin ? (
-              // The admin preview. The database refuses an admin's order
-              // anyway; this says so before anyone tries.
-              <div className="flex flex-col gap-1 border-t border-black pt-4">
-                <span className="text-[15px] font-bold">Admin preview</span>
-                <span className="text-sm">Admin accounts cannot buy. Use a customer account to test a purchase.</span>
-              </div>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={handleBuyNow}
-                  className="press-wide w-full bg-black py-5 text-center text-xs font-black uppercase tracking-[0.3em] text-white transition-colors hover:bg-zinc-800"
-                >
-                  Buy it now
-                </button>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    if (has(listing.id)) { navigate('/cart'); return; }
-                    setCartMsg(null);
-                    // No account needed to fill a cart: it is kept on this
-                    // device and moves to the account at sign-in, which is
-                    // asked for at checkout.
-                    await add(listing);
-                    setCartMsg('Added to cart');
-                  }}
-                  className="press-wide w-full border border-black py-5 text-center text-xs font-black uppercase tracking-[0.3em] text-black transition-colors hover:bg-black hover:text-white"
-                >
-                  {has(listing.id) ? 'In cart, view cart' : 'Add to cart'}
-                </button>
-                {/* Putting something in the cart changed one line of the page
-                    and changed it between two frames. It arrives now, and it
-                    is announced: role="status" so the confirmation reaches a
-                    screen reader too, which is the same silence in another
-                    form. */}
-                <AnimatePresence initial={false}>
-                  {cartMsg && (
-                    <motion.p
-                      role="status"
-                      initial={{ opacity: 0, y: -6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: DUR.micro, ease: EASE }}
-                      className="flex items-center gap-2 text-sm font-bold"
-                    >
-                      <Check aria-hidden className="h-4 w-4" strokeWidth={2.5} />
-                      {cartMsg}
-                    </motion.p>
-                  )}
-                </AnimatePresence>
-              </>
-            )}
-          </div>
-
-          {/* Under the buttons and the only thing there. Left-aligned and
-              set as one short paragraph beside the mark: centred over four
-              lines it took as much room as the buttons it follows, which is
-              more weight than a reassurance needs. */}
-          <Link
-            to="/buyer-protection"
-            className="group mt-4 flex items-start gap-3 border border-black/20 px-4 py-3 transition-colors hover:border-black"
-          >
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-            <span className="text-xs leading-relaxed">
-              <span className="font-bold">Buyer Protection.</span>{' '}
-              Not as described, or the wrong item? Tell us within 7 days of delivery and you get a full refund.{' '}
-              <span className="font-bold underline underline-offset-2 decoration-black/30 group-hover:decoration-black">How it works</span>
-            </span>
-          </Link>
           {(listing.description || listing.has_flaws) && (
             <section id="flaws" className="mt-10 flex scroll-mt-32 flex-col gap-3">
               <h2 className="text-[15px] font-bold">Item description</h2>
