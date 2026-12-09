@@ -47,7 +47,7 @@ export function Contact() {
 
         <div className="flex flex-col gap-8 text-black body-longform">
           <p>
-            A person answers email, Instagram and WhatsApp. Email is best for anything about an order, since
+            Email, Instagram and WhatsApp all reach us. Email is best for anything about an order, since
             we can look it up while we reply.
           </p>
 

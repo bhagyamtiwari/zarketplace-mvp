@@ -126,7 +126,7 @@ export const META = {
   },
   terms: { title: 'Terms', description: 'The terms you agree to when buying from or selling to zarketplace, a trading name of ADNIZ Private Limited.', path: '/terms' },
   privacy: { title: 'Privacy policy', description: 'What zarketplace collects, why, and what we do with it.', path: '/privacy' },
-  contact: { title: 'Contact us', description: 'Reach zarketplace by email at contact@zarketplace.com or on WhatsApp at 8505-ZARKET. A person answers.', path: '/contact' },
+  contact: { title: 'Contact us', description: 'Reach zarketplace by email at contact@zarketplace.com or on WhatsApp at 8505-ZARKET.', path: '/contact' },
   grievance: { title: 'Grievance Officer', description: 'Grievance officer details, as required under the Consumer Protection (E-Commerce) Rules 2020.', path: '/grievance-officer' },
   mission: {
     title: 'Our mission',

@@ -39,7 +39,7 @@ export function Privacy() {
           <section className="flex flex-col gap-4">
             <h2 className="text-xl font-black uppercase tracking-tight text-black">How We Use Your Information</h2>
             <p>We use your information to process orders, make and honour offers, collect and deliver items, pay you, manage your account, communicate with you, and improve our services. We also use it to keep tax and accounting records, to meet our other legal obligations, and to prevent fraud, including counterfeit items and repeated failed handovers.</p>
-            <p>Messages we send are about your account, your orders and your items: an offer, a shipping label, a delivery update, a payout. If we cannot reach you by email about something time-sensitive, we may message you on WhatsApp. We do not send marketing texts.</p>
+            <p>Messages we send are about your account, your orders and your items: an offer, a shipping label, a delivery update, a payout. If we cannot reach you by email about something time-sensitive, we may message you on WhatsApp.</p>
           </section>
 
           <section className="flex flex-col gap-4">

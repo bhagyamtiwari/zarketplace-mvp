@@ -99,7 +99,7 @@ export function SellerPolicy() {
 
           <section className="flex flex-col gap-4">
             <h2 className={H2}>Need help?</h2>
-            <p>Email <a href="mailto:contact@zarketplace.com" className="font-bold text-black underline">contact@zarketplace.com</a> or WhatsApp <a href="https://wa.me/918505927538" target="_blank" rel="noreferrer" className="font-bold text-black underline">8505-ZARKET</a>. A person answers.</p>
+            <p>Email <a href="mailto:contact@zarketplace.com" className="font-bold text-black underline">contact@zarketplace.com</a> or WhatsApp <a href="https://wa.me/918505927538" target="_blank" rel="noreferrer" className="font-bold text-black underline">8505-ZARKET</a>.</p>
           </section>
         </div>
       </motion.div>

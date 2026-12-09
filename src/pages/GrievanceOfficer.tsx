@@ -25,8 +25,8 @@ export function GrievanceOfficer() {
 
         <div className="flex flex-col gap-12 text-black body-longform [&>p+p]:-mt-8">
           <p>
-            If something goes wrong with an order, write to us and a person will
-            answer. This page exists so you always know who that is.
+            If something goes wrong with an order, write to us and we will take
+            it up. This page exists so you always know who is accountable.
           </p>
 
           {/* The same ruled table as the company details on Terms: black
