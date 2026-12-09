@@ -41,6 +41,7 @@ import { PhoneOtpForm } from './PhoneOtpForm';
 import { log } from '../lib/log';
 import { EASE, DUR, stepForward, CONFIRM_DWELL_MS, CONFIRM_DWELL_REDUCED_MS } from '../lib/motion';
 
+import { useDialog } from '../lib/dialog';
 const mlog = log('authmodal');
 
 // Standard, pragmatic email regex.
@@ -62,6 +63,7 @@ export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signI
   const { signInWithPassword, sendPasswordReset, refreshProfile } = useAuth();
   const navigate = useNavigate();
   const reduced = useReducedMotion();
+  const dialogRef = useDialog({ open, onClose });
   const succeed = React.useCallback(() => {
     onClose();
     if (onSuccess) onSuccess();
@@ -466,7 +468,14 @@ export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signI
           className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4"
           onClick={onClose}
         >
+          {/* A dialog, and now it says so. It was a div: Escape did nothing,
+              Tab walked out of it into the page behind, and a screen reader
+              read the shop through it. */}
           <motion.div
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Sign in to zarketplace"
             initial={{ scale: 0.95, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.95, opacity: 0 }}

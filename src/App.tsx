@@ -254,8 +254,19 @@ export default function App() {
           spare height, so a short page (an empty cart, a sign-in gate) keeps
           its footer at the bottom of the screen instead of halfway up it. */}
       <div className="flex min-h-screen flex-col bg-white font-sans text-black selection:bg-black selection:text-white overflow-x-clip">
+        {/* The first thing a keyboard reaches on every page, and invisible
+            until it is reached. Without it the only way past the header was
+            to tab through the wordmark, Shop, Sell to us, Sign in, Get an
+            offer and the cart, on every page, before touching the thing you
+            came for. WCAG 2.4.1, and the cheapest good turn on the site. */}
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[200] focus:bg-black focus:px-6 focus:py-3 focus:text-[11px] focus:font-black focus:uppercase focus:tracking-widest focus:text-white focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-black"
+        >
+          Skip to content
+        </a>
         <Navbar />
-        <main className="flex-1">
+        <main id="main" tabIndex={-1} className="flex-1">
           <RoutedErrorBoundary>
           {/* Reserve more than two viewports while a route chunk loads. At
               80vh the footer sat on screen and was then shoved down as the real
