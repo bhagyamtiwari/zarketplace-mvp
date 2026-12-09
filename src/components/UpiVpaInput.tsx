@@ -17,20 +17,31 @@ interface Props {
   value: string;
   onChange: (vpa: string, valid: boolean) => void;
   disabled?: boolean;
+  /**
+   * Treat both fields empty as valid, for a place where a VPA is optional.
+   * The intake needs one and leaves this off. The profile does not: a buyer
+   * who has never sold anything has no VPA, and without this the empty field
+   * would report invalid and block them saving their own name.
+   */
+  allowBlank?: boolean;
 }
 
-export function UpiVpaInput({ value, onChange, disabled }: Props) {
+export function UpiVpaInput({ value, onChange, disabled, allowBlank }: Props) {
   const [first, setFirst] = React.useState(value);
   const [confirm, setConfirm] = React.useState(value && first === value ? value : '');
   const [touched, setTouched] = React.useState(false);
 
   const firstValid = VPA_REGEX.test(first);
   const matches = first.toLowerCase() === confirm.toLowerCase();
-  const valid = firstValid && matches && !!first;
+  const blank = !first && !confirm;
+  // Entered and confirmed. Kept apart from `valid` so that an allowed blank
+  // reports valid without also reporting a VPA the parent would then save.
+  const complete = firstValid && matches && !!first;
+  const valid = complete || (!!allowBlank && blank);
 
   React.useEffect(() => {
-    onChange(valid ? first : '', valid);
-  }, [first, valid, onChange]);
+    onChange(complete ? first : '', valid);
+  }, [first, complete, valid, onChange]);
 
   const blockPaste = (e: React.ClipboardEvent | React.DragEvent | React.MouseEvent) => {
     e.preventDefault();

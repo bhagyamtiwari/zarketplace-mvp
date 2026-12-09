@@ -974,7 +974,7 @@ export function Assurances() {
         <dd>If anything changes or your order is delayed, you get all of your money back.</dd>
       </div>
       <div className="flex flex-col gap-0.5">
-        <dt className="font-bold">A person answers</dt>
+        <dt className="font-bold">Easy to reach</dt>
         <dd>
           Not heard from us?{' '}
           <a href="https://wa.me/918505927538" target="_blank" rel="noreferrer" className={cn(ui.link, 'font-bold')}>WhatsApp 8505-ZARKET</a>.

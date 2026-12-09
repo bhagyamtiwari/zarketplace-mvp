@@ -31,7 +31,7 @@ export function Navbar() {
   const [showAuth, setShowAuth] = React.useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, profile, signOut } = useAuth();
+  const { user, signOut } = useAuth();
   const offerIds = useOpenOffers();
   const offers = offerIds.length;
   const { count: cartCount } = useCart();
@@ -93,8 +93,7 @@ export function Navbar() {
           <div className="flex items-center gap-6 lg:gap-8">
             <div className="hidden md:flex items-center gap-6 lg:gap-8">
               {user ? (
-                <AccountMenu offerIds={offerIds} email={user.email ?? profile?.email ?? null}
-                  onSignOut={async () => { await signOut(); navigate('/'); }} />
+                <AccountMenu offerIds={offerIds} />
               ) : (
                 <button
                   type="button"
@@ -327,10 +326,20 @@ function offerHref(ids: string[]): string {
   return ids.length === 1 ? `/offer/${ids[0]}` : '/account/items';
 }
 
-// Your account, as a menu: where each part of the account is, a new offer
-// said in words at the top, and the way to sign out. Opens on click, and on
-// hover for a mouse; closes on a click outside, on Escape and on navigating.
-function AccountMenu({ offerIds, email, onSignOut }: { offerIds: string[]; email: string | null; onSignOut: () => void }) {
+// Your account, as a name you can click and a menu you can open.
+//
+// The name is a link to /account, because "your account" should go to your
+// account: that was previously a button that only opened a menu, so there was
+// no way to simply land there. The chevron beside it is its own button, which
+// keeps the link a link for a keyboard and a screen reader instead of a
+// control that is secretly both. A mouse still gets the menu on hover.
+//
+// Deliberately not in here any more: the signed-in email address, which told
+// you something you already knew and was the widest thing in the panel, and
+// Sign out, which now lives where you manage the account rather than in the
+// way of reaching it. The mobile drawer keeps its own Sign out, since there
+// is no hover there and no sidebar to put it in.
+function AccountMenu({ offerIds }: { offerIds: string[] }) {
   const [open, setOpen] = React.useState(false);
   const ref = React.useRef<HTMLDivElement>(null);
   const closeTimer = React.useRef<number | undefined>(undefined);
@@ -363,24 +372,32 @@ function AccountMenu({ offerIds, email, onSignOut }: { offerIds: string[]; email
 
   return (
     <div ref={ref} className="relative" onPointerEnter={hoverOpen} onPointerLeave={hoverClose}>
-      <button
-        type="button"
-        onClick={() => setOpen((o) => (o && Date.now() - openedAt.current < 600 ? true : !o))}
-        aria-expanded={open}
-        aria-haspopup="menu"
-        aria-label={offers > 0 ? `Your account, ${offerNotice(offers).toLowerCase()}` : 'Your account'}
-        className={cn(NAV, 'relative flex items-center gap-1.5 py-7 hover:underline underline-offset-[6px] decoration-2')}
-      >
-        Your account
-        <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', open && 'rotate-180')} />
+      <div className={cn(NAV, 'relative flex items-center py-7')}>
+        <Link
+          to="/account"
+          aria-label={offers > 0 ? `Your account, ${offerNotice(offers).toLowerCase()}` : 'Your account'}
+          className="hover:underline underline-offset-[6px] decoration-2"
+        >
+          Your account
+        </Link>
+        <button
+          type="button"
+          onClick={() => setOpen((o) => (o && Date.now() - openedAt.current < 600 ? true : !o))}
+          aria-expanded={open}
+          aria-haspopup="menu"
+          aria-label="Open the account menu"
+          className="ml-1.5 flex items-center p-1 -m-1"
+        >
+          <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', open && 'rotate-180')} />
+        </button>
         {offers > 0 && <span aria-hidden className="absolute -right-2.5 top-[1.45rem] h-2 w-2 rounded-full bg-amber-400" />}
-      </button>
+      </div>
       <div
         role="menu"
         inert={!open}
         aria-hidden={!open}
         className={cn(
-          'absolute right-0 top-full z-50 -mt-2 w-72 origin-top-right border border-black bg-white shadow-[6px_6px_0_0_rgba(0,0,0,1)]',
+          'absolute right-0 top-full z-50 -mt-2 w-72 origin-top-right border border-black bg-white shadow-2xl',
           'transition-[opacity,transform,visibility] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none',
           open ? 'visible scale-100 opacity-100' : 'invisible scale-95 opacity-0',
         )}
@@ -405,12 +422,6 @@ function AccountMenu({ offerIds, email, onSignOut }: { offerIds: string[]; email
                 )}
               </Link>
             ))}
-          </div>
-          <div className="flex flex-col gap-1.5 border-t border-black/10 px-5 py-4">
-            {email && <span className="truncate text-xs">Signed in as {email}</span>}
-            <button type="button" role="menuitem" onClick={onSignOut} className="press self-start py-1 text-sm font-bold underline underline-offset-4">
-              Sign out
-            </button>
           </div>
       </div>
     </div>

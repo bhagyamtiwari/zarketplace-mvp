@@ -159,10 +159,10 @@ const ROUTES: Record<string, RouteMeta> = {
   },
   '/contact': {
     title: 'Contact us',
-    description: 'Reach zarketplace by email at contact@zarketplace.com or on WhatsApp at 8505-ZARKET. A person answers.',
+    description: 'Reach zarketplace by email at contact@zarketplace.com or on WhatsApp at 8505-ZARKET.',
     heading: 'Contact us',
     summary: [
-      'Email contact@zarketplace.com, message us on WhatsApp at 8505-ZARKET (+91 85059 27538), or find us on Instagram at @zarketplace. A person answers. Email is best for anything about an order.',
+      'Email contact@zarketplace.com, message us on WhatsApp at 8505-ZARKET (+91 85059 27538), or find us on Instagram at @zarketplace. Email is best for anything about an order.',
     ],
   },
   '/grievance-officer': {
