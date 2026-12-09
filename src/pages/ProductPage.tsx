@@ -14,6 +14,7 @@ import { useAuth } from '../lib/auth';
 import { AuthModal } from '../components/AuthModal';
 import { ShareInstagramModal } from '../components/ShareInstagramModal';
 import { ListingCard } from '../components/ListingCard';
+import { ScrollRow } from '../components/ScrollRow';
 import { formatCurrency as fmt } from '../lib/utils';
 import { getShippingCategories, shippingRateFor, type ShippingCategory } from '../lib/pricing';
 import { conditionByName } from '../lib/condition';
@@ -484,20 +485,6 @@ export function ProductPage() {
             />
           )}
 
-          {/* Size and condition before the buttons, because they are the two
-              facts that decide the purchase rather than describe it. They
-              appear again in the list below, which is where someone goes to
-              check rather than to decide. */}
-          <p className="mt-4 text-sm">
-            <span className="font-bold">{listing.size_type || 'One size'}</span>
-            {listing.condition && (
-              <>
-                <span aria-hidden className="px-2 ink-mid">/</span>
-                <span className="font-bold">{listing.condition}</span>
-              </>
-            )}
-          </p>
-
           <div className="mt-8 flex flex-col gap-3">
             {listing.status !== 'approved' ? (
               <div className="flex flex-col gap-1 border-t border-black pt-4">
@@ -794,15 +781,11 @@ export function ProductPage() {
             </Link>
           </div>
           {/* A row you push, not a grid that stops at four. On one-of-one
-              stock the next thing someone wants is rarely in the first four,
-              and a shelf that runs off the edge says there is more without
-              spending a screen saying it. The bar is hidden because the cards
-              themselves are the affordance; it still scrolls by wheel, trackpad,
-              touch and keyboard. */}
-          <ul
-            className="flex gap-x-6 overflow-x-auto pb-2 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-            style={{ scrollbarWidth: 'none' }}
-          >
+              stock the next thing someone wants is rarely in the first four.
+              The bar under it is the affordance: cards running off the edge
+              are only a hint, and on macOS the browser's own bar stays hidden
+              until the scroll it was meant to invite. */}
+          <ScrollRow label="You might like">
             {youMayLike.map((l) => (
               <li
                 key={l.id}
@@ -811,7 +794,7 @@ export function ProductPage() {
                 <ListingCard listing={l} />
               </li>
             ))}
-          </ul>
+          </ScrollRow>
         </section>
       )}
 
