@@ -2,6 +2,10 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     {
+      "source": "/i/:path*",
+      "destination": "https://wfaxtxprngyrxsmahxxa.supabase.co/storage/v1/object/public/listing-images/:path*"
+    },
+    {
       "source": "/item/:sku",
       "destination": "/api/item?sku=:sku"
     },

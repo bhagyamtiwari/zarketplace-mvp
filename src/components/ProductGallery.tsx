@@ -99,26 +99,13 @@ export function ProductGallery({ images, alt }: Props) {
 
   return (
     <div>
-      {/* Desktop: every photo, full width of the column, one under another,
-          each in its own shape (square to 3:4). This is how a garment is
-          looked at on a screen this size: by scrolling down it, not by
-          clicking through a frame. A click opens that photo in zoom. */}
-      <div className="hidden lg:flex flex-col gap-2">
-        {images.map((img, i) => (
-          <React.Fragment key={img + i}>
-            <StackedPhoto
-              src={img}
-              alt={i === 0 ? alt : `${alt}, image ${i + 1}`}
-              priority={i === 0}
-              onOpen={() => { setIndex(i); setZoomOpen(true); }}
-            />
-          </React.Fragment>
-        ))}
-      </div>
-
-      {/* Phone and tablet: one frame you swipe, with a count underneath
-          rather than dots, arrows or a hint laid over the photo. */}
-      <div className="lg:hidden flex flex-col gap-2">
+      {/* One frame at every width, with a thumbnail rail under it.
+          Desktop used to stack every photo down the column. On a ten-photo
+          listing that made the page close to seven screens tall, pushed the
+          buy buttons below the fold, and sat oddly next to arrows that
+          promised a frame there was none of. One frame, one behaviour, and
+          the arrows now mean what they say. */}
+      <div className="flex flex-col gap-2 lg:flex-row-reverse lg:items-start lg:gap-3">
       <div
         ref={frameRef}
         tabIndex={0}
@@ -130,7 +117,7 @@ export function ProductGallery({ images, alt }: Props) {
         onPointerUp={onPointerUp}
         onPointerCancel={() => { gesture.current = null; setDragX(0); setDragging(false); }}
         onContextMenu={(e) => e.preventDefault()}
-        className="relative overflow-hidden bg-zinc-100 touch-pan-y select-none outline-none focus-visible:ring-2 focus-visible:ring-black cursor-zoom-in"
+        className="relative overflow-hidden bg-zinc-100 touch-pan-y select-none outline-none focus-visible:ring-2 focus-visible:ring-black cursor-zoom-in lg:flex-1 lg:min-w-0"
         style={{ ...PROTECT, aspectRatio: String(ratio) }}
       >
         {/* One rail carrying every image, moved as a unit. The old version
@@ -148,7 +135,7 @@ export function ProductGallery({ images, alt }: Props) {
               key={img + i}
               src={variantUrl(img, 'full')}
               srcSet={variantSrcSet(img, ['grid', 'full'])}
-              sizes="100vw"
+              sizes="(min-width: 1024px) 45vw, 100vw"
               alt={i === index ? alt : ''}
               draggable={false}
               loading={i === 0 ? 'eager' : 'lazy'}
@@ -174,9 +161,43 @@ export function ProductGallery({ images, alt }: Props) {
       </div>
 
       {count > 1 && (
-        <p className="self-end text-xs font-medium tabular-nums" aria-hidden>
-          {index + 1} / {count}
-        </p>
+        <>
+          {/* A rail, not dots: on a one-of-one garment the photographs are
+              the description, and which one you are looking at matters. Too
+              small to aim at on a phone, so there it stays a count. */}
+          <ul className="hidden sm:flex flex-wrap gap-2 pt-1 lg:flex-col lg:flex-nowrap lg:w-14 lg:shrink-0 lg:pt-0">
+            {images.map((img, i) => (
+              <li key={img + i}>
+                <button
+                  type="button"
+                  onClick={() => setIndex(i)}
+                  aria-label={`Show image ${i + 1} of ${count}`}
+                  aria-current={i === index}
+                  onContextMenu={(e) => e.preventDefault()}
+                  className={cn(
+                    'block h-16 w-16 lg:h-14 lg:w-14 overflow-hidden bg-zinc-100 outline-none transition-opacity',
+                    'focus-visible:ring-2 focus-visible:ring-black focus-visible:ring-offset-2',
+                    i === index ? 'ring-2 ring-black ring-offset-2' : 'opacity-55 hover:opacity-100',
+                  )}
+                  style={PROTECT}
+                >
+                  <img
+                    src={variantUrl(img, 'grid')}
+                    alt=""
+                    draggable={false}
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-cover"
+                    style={PROTECT}
+                  />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="sm:hidden self-end text-xs font-medium tabular-nums" aria-hidden>
+            {index + 1} / {count}
+          </p>
+        </>
       )}
       </div>
 
@@ -187,41 +208,6 @@ export function ProductGallery({ images, alt }: Props) {
         />
       )}
     </div>
-  );
-}
-
-// One photo in the desktop stack. Takes its own shape, square to 3:4, from
-// the photo itself once it loads; outside that range it fills the frame and
-// the edges are trimmed rather than barred. The full photo is in zoom.
-function StackedPhoto({ src, alt, priority, onOpen }: {
-  src: string; alt: string; priority: boolean; onOpen: () => void;
-}) {
-  const [ratio, setRatio] = React.useState(3 / 4);
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      onContextMenu={(e) => e.preventDefault()}
-      aria-label={`Zoom: ${alt}`}
-      className="block w-full overflow-hidden bg-zinc-100 cursor-zoom-in outline-none focus-visible:ring-2 focus-visible:ring-black"
-      style={{ ...PROTECT, aspectRatio: String(ratio) }}
-    >
-      <img
-        src={variantUrl(src, 'full')}
-        srcSet={variantSrcSet(src, ['grid', 'full'])}
-        sizes="(min-width: 1280px) 45vw, 55vw"
-        alt={alt}
-        draggable={false}
-        loading={priority ? 'eager' : 'lazy'}
-        referrerPolicy="no-referrer"
-        onLoad={(e) => {
-          const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
-          if (w && h) setRatio(Math.min(1, Math.max(3 / 4, w / h)));
-        }}
-        className="h-full w-full object-cover"
-        style={PROTECT}
-      />
-    </button>
   );
 }
 
