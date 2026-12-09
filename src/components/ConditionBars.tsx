@@ -17,7 +17,7 @@
  */
 
 import * as React from 'react';
-import { conditionByName, CONDITION_EMPTY } from '../lib/condition';
+import { conditionByName, CONDITION_EMPTY, CONDITION_FILL } from '../lib/condition';
 import { cn } from '../lib/utils';
 
 // Upright, like signal strength, and that is the point: it is the one
@@ -82,7 +82,7 @@ export function ConditionBars({
             className={cn(bar, 'block shrink-0')}
             style={
               i < tier.bars
-                ? { backgroundColor: onDark ? '#FFFFFF' : tier.tint }
+                ? { backgroundColor: onDark ? '#FFFFFF' : CONDITION_FILL }
                 // Not filled: an outline, so filled and unfilled differ in
                 // form and not only in shade. Colour alone could not carry it
                 // once the ramp got bright.

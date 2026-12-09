@@ -159,7 +159,7 @@ function FaqTopic({ section }: { section: (typeof SECTIONS)[number] }) {
         // Inside an open topic every answer is simply there: question in
         // bold, answer under it, a hairline between. The topic is the one
         // thing you open; the questions are not a second layer of buttons.
-        <dl className="flex flex-col pb-8">
+        <dl className="measure-prose flex flex-col pb-8">
           {section.items.map((item) => (
             <div key={item.q} className="flex flex-col gap-1.5 border-t border-black/10 py-5 first:border-t-0 first:pt-0">
               <dt className="text-[15px] font-bold leading-snug">{item.q}</dt>

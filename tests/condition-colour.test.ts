@@ -1,6 +1,6 @@
-// The condition tints are the only colour in the chrome, so they have to earn
-// it every time somebody changes one. A tint that fails here is a tint that
-// either cannot be seen or cannot be told from the tier next to it.
+// The condition bars are the only colour in the chrome, so the one fill has
+// to earn it every time somebody changes it. A fill that fails here is one
+// that cannot be seen on a ground we draw it on.
 //
 // tests/contrast.test.mjs measures the rendered page and needs a browser and a
 // running server. This is arithmetic on four constants, so it runs in CI with
@@ -8,7 +8,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CONDITIONS, CONDITION_EMPTY, conditionByName } from '../src/lib/condition.ts';
+import { CONDITIONS, CONDITION_EMPTY, CONDITION_FILL, conditionByName } from '../src/lib/condition.ts';
 
 const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const luminance = (h: string) => {
@@ -43,15 +43,13 @@ const ZINC_50 = '#FAFAFA'; // the Conditions guide panels
 // kept the ramp dark enough to read as muddy.
 const GRAPHIC = 3;
 
-test('every tint is legible on both grounds it is drawn on', () => {
-  for (const c of CONDITIONS) {
-    for (const [ground, name] of [[WHITE, 'white'], [ZINC_50, 'zinc-50']] as const) {
-      const ratio = contrast(c.tint, ground);
-      assert.ok(
-        ratio >= GRAPHIC,
-        `${c.name} ${c.tint} on ${name} is ${ratio.toFixed(2)}:1, needs ${GRAPHIC}:1`,
-      );
-    }
+test('the fill is legible on both grounds it is drawn on', () => {
+  for (const [ground, name] of [[WHITE, 'white'], [ZINC_50, 'zinc-50']] as const) {
+    const ratio = contrast(CONDITION_FILL, ground);
+    assert.ok(
+      ratio >= GRAPHIC,
+      `the bar fill ${CONDITION_FILL} on ${name} is ${ratio.toFixed(2)}:1, needs ${GRAPHIC}:1`,
+    );
   }
 });
 
@@ -69,21 +67,21 @@ test('an empty bar is visible enough to be counted', () => {
   }
 });
 
-// The point of brightening the ramp: it must stay clear of the floor, but it
-// should no longer be sitting at body-copy darkness either.
-test('the ramp is bright, not just legal', () => {
-  for (const c of CONDITIONS) {
-    const ratio = contrast(c.tint, WHITE);
-    assert.ok(ratio <= 6, `${c.name} is ${ratio.toFixed(2)}:1 on white, darker than the ramp intends`);
-  }
+// It must stay clear of the floor, but it should not sit at body-copy
+// darkness either: a dark green reads as grey at four 3px bars.
+test('the fill is bright, not just legal', () => {
+  const ratio = contrast(CONDITION_FILL, WHITE);
+  assert.ok(ratio <= 6, `the fill is ${ratio.toFixed(2)}:1 on white, darker than intended`);
 });
 
+// The ramp is gone on purpose, so this guards the replacement rather than
+// the thing it replaced: rank is the COUNT, and the count is the only thing
+// telling two tiers apart. If a tier ever shares a bar count with another,
+// nothing on a card distinguishes them at all.
 test('no tier can be mistaken for the tier next to it', () => {
-  for (let i = 0; i < CONDITIONS.length - 1; i += 1) {
-    const [a, b] = [CONDITIONS[i], CONDITIONS[i + 1]];
-    const d = distance(a.tint, b.tint);
-    assert.ok(d >= 15, `${a.name} and ${b.name} are only ${d.toFixed(1)} apart`);
-  }
+  const counts = CONDITIONS.map((c) => c.bars);
+  assert.equal(new Set(counts).size, counts.length, 'two tiers draw the same number of bars');
+  assert.ok(distance(CONDITION_FILL, CONDITION_EMPTY) >= 15, 'the fill and the empty outline are too close');
 });
 
 test('the bars count down four to one, in order, and match the grade', () => {

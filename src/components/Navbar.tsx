@@ -334,12 +334,18 @@ function offerHref(ids: string[]): string {
 // keeps the link a link for a keyboard and a screen reader instead of a
 // control that is secretly both. A mouse still gets the menu on hover.
 //
-// Deliberately not in here any more: the signed-in email address, which told
-// you something you already knew and was the widest thing in the panel, and
-// Sign out, which now lives where you manage the account rather than in the
-// way of reaching it. The mobile drawer keeps its own Sign out, since there
-// is no hover there and no sidebar to put it in.
+// Sign out sits at the foot of the panel, under a rule. It was moved out to
+// the account sidebar once, on the argument that signing out is not a way of
+// reaching your account and should not be in front of it. In use that cost
+// two navigations to do the one thing people open this menu for after
+// checking their items, and every other site on the internet puts it here.
+// Under a rule, last, so it is never the thing the cursor lands on first.
+//
+// Deliberately still not in here: the signed-in email address, which told you
+// something you already knew and was the widest thing in the panel.
 function AccountMenu({ offerIds }: { offerIds: string[] }) {
+  const { signOut } = useAuth();
+  const navigate = useNavigate();
   const [open, setOpen] = React.useState(false);
   const ref = React.useRef<HTMLDivElement>(null);
   const closeTimer = React.useRef<number | undefined>(undefined);
@@ -423,6 +429,14 @@ function AccountMenu({ offerIds }: { offerIds: string[] }) {
               </Link>
             ))}
           </div>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={async () => { setOpen(false); await signOut(); navigate('/'); }}
+            className="w-full border-t border-black/10 px-5 py-3 text-left text-sm hover:bg-zinc-100"
+          >
+            Sign out
+          </button>
       </div>
     </div>
   );

@@ -157,14 +157,14 @@ const REQUIRED_PHOTOS = PHOTO_SLOTS.filter((p) => p.required).length;
 // see on used clothing, and consistency comes from processing at upload, not
 // from the vendor's camera.
 //
-// But three specific failures do make an item unsellable, and they are named
-// rather than implied. "Clean, well lit photos" means nothing to someone who
-// has never shot a garment; "no feet in the frame" is unmissable.
-const PHOTO_DONTS: string[] = [
-  'Shot on a cluttered floor or an unmade bed',
-  'Mirror selfies, especially with your feet in the frame',
-  'Yellow indoor light at night',
-];
+// The three failures that make an item unsellable were listed here in words
+// as well as shown in the examples: "Shot on a cluttered floor or an unmade
+// bed" directly under a photograph captioned "Not crumpled in dim light", and
+// so on for all three. One screen, the same three points twice, which is what
+// made this step read as unedited. The photographs carry it; a caption under
+// the thing itself beats a bullet about it. The promise the heading made,
+// that we ask again rather than turn the item down, moved into the sentence
+// at the gate where it is actually reassuring someone.
 
 // What we are in the market for, said before the form rather than discovered
 // at the category dropdown three steps in. MODEL.md section 1: streetwear,
@@ -422,6 +422,11 @@ export function SellInner({ initialStep = 0 }: { initialStep?: number } = {}) {
   const uploadsRef = React.useRef(new Map<File, Promise<string>>());
   // Photos whose upload has finished, so each one can show it is ready.
   const [uploaded, setUploaded] = React.useState<Set<File>>(() => new Set());
+  // The photo examples have been read and acknowledged. Here rather than in
+  // PhotosStep because it also decides whether the form shows Back and
+  // Continue: until the gate is answered there is nowhere to continue to.
+  // Someone who already has photos on the step has been through it.
+  const [photoRulesRead, setPhotoRulesRead] = React.useState(false);
   const uploadPhoto = React.useCallback((file: File): Promise<string> => {
     const existing = uploadsRef.current.get(file);
     if (existing) return existing;
@@ -906,7 +911,7 @@ export function SellInner({ initialStep = 0 }: { initialStep?: number } = {}) {
                 vendor who has started adding photos should not lose them to
                 a question. */}
             <Link to="/how-it-works" target="_blank" rel="noopener" className={cn(ui.link, 'self-start text-sm font-bold')}>
-              Click here to learn about how selling works
+              How selling works
             </Link>
           </div>
         )}
@@ -973,6 +978,8 @@ export function SellInner({ initialStep = 0 }: { initialStep?: number } = {}) {
                 onRemove={(i) => { setPhotoNote(null); removeImage(i); }}
                 adding={adding}
                 note={photoNote}
+                understood={photoRulesRead || photos.length > 0}
+                onUnderstood={() => setPhotoRulesRead(true)}
               />
             )}
 
@@ -1089,7 +1096,10 @@ export function SellInner({ initialStep = 0 }: { initialStep?: number } = {}) {
             Back holds its slot on step 0 rather than disappearing, so the
             primary action does not jump sideways between the first step and
             the second. */}
-        <div className="mt-12 flex flex-col gap-4">
+        {/* Hidden, not disabled, while the photo gate is unanswered: a
+            greyed-out Continue invites a click on a thing that cannot work,
+            and the gate's own button is the only way forward from there. */}
+        <div className={cn('mt-12 flex flex-col gap-4', step === 0 && !(photoRulesRead || photos.length > 0) && 'hidden')}>
           <div className="flex items-stretch gap-3">
             <button
               type="button"
@@ -1265,6 +1275,8 @@ function WhatWeBuy() {
 // Sentences, not labels, and short enough to sit on one line under a third
 // of the column. They were fragments ("Flat, daylight, whole item in frame")
 // that wrapped to two lines and read as a spec rather than an instruction.
+const PHOTOROOM_URL = 'https://www.photoroom.com/tools/background-remover';
+
 const PHOTO_EXAMPLES: Array<{ src: string; caption: string; good: boolean }> = [
   { src: '/seller-photos/photo-good.jpg', caption: 'Lay it flat in daylight.', good: true },
   { src: '/seller-photos/photo-good-w.jpg', caption: 'Show the whole item.', good: true },
@@ -1294,7 +1306,11 @@ function PhotoExamples() {
         <div className="grid grid-cols-3 gap-3">
           {shown.map((ex) => (
             <figure key={ex.src} className="flex flex-col gap-2">
-              <div className="relative aspect-square w-full overflow-hidden bg-zinc-50">
+              {/* 3:4, not square. BrandKit fixes the product ratio at 3:4
+                  portrait, the upload slots below are 3:4, and every card in
+                  the shop is 3:4, so an example shown square was teaching the
+                  wrong frame in the one place we are teaching the frame. */}
+              <div className="relative aspect-[3/4] w-full overflow-hidden bg-zinc-50">
                 <img
                   src={ex.src}
                   alt={ex.caption}
@@ -1325,19 +1341,6 @@ function PhotoExamples() {
           ))}
         </div>
       )}
-      <div className="flex flex-col gap-2">
-        <span className="text-[11px] font-black uppercase tracking-[0.3em]">
-          We will ask for new photos if
-        </span>
-        <ul className="flex flex-col gap-2">
-          {PHOTO_DONTS.map((item) => (
-            <li key={item} className="flex gap-2.5 text-sm leading-snug">
-              <X aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={3} />
-              {item}
-            </li>
-          ))}
-        </ul>
-      </div>
     </div>
   );
 }
@@ -1478,7 +1481,7 @@ function usePhotoReorder(count: number, onMove: (from: number, to: number) => vo
   return { dragging, handlers };
 }
 
-function PhotosStep({ photos, onAdd, onDropFiles, onRemove, onUseOriginal, onMove, adding, note, ready }: {
+function PhotosStep({ photos, onAdd, onDropFiles, onRemove, onUseOriginal, onMove, adding, note, ready, understood, onUnderstood }: {
   photos: SellPhoto[];
   /** Per photo: already uploaded, so Submit will not wait on it. */
   ready: boolean[];
@@ -1489,10 +1492,12 @@ function PhotosStep({ photos, onAdd, onDropFiles, onRemove, onUseOriginal, onMov
   onMove: (from: number, to: number) => void;
   adding: boolean;
   note: string | null;
+  /** The examples have been read. Held by the form: it hides Back and
+      Continue until then, so the gate is the only thing on the screen. */
+  understood: boolean;
+  onUnderstood: () => void;
 }) {
   const imagePreviews = photos.map((p) => p.preview);
-  // Already has photos: they have been here before, so do not gate them again.
-  const [understood, setUnderstood] = React.useState(photos.length > 0);
   const reorder = usePhotoReorder(photos.length, onMove);
   const slotCount = Math.max(PHOTO_SLOT_LABELS.length, imagePreviews.length + 1);
   const slots = Array.from({ length: Math.min(slotCount, MAX_IMAGES) }, (_, i) => i);
@@ -1501,48 +1506,66 @@ function PhotosStep({ photos, onAdd, onDropFiles, onRemove, onUseOriginal, onMov
 
   return (
     <div className="flex flex-col gap-12" {...drop.bind}>
-      {/* One heading and one line. This was a kicker, a headline, three
-          numbered tips, a footnote and a plug for a third-party background
-          remover - six pieces of chrome to say "lay it flat in daylight". The
-          rule that matters, that we never turn an item down over its photos,
-          stays; the scaffolding does not, and we strip backgrounds ourselves. */}
       {/* No heading. This step contains one thing, and the stepper directly
           above already calls it Photos. Steps 2 and 3 hold several sections
           each, so those keep their headings.
 
-          Says the quiet part out loud, because vendors otherwise assume their
-          phone photos are the problem and give up. They are not the problem. */}
-      <Note>
-        Daylight, plain background, item flat. Better photos get better offers, so it is
-        worth the ten minutes.{' '}
-        <a
-          href="https://www.photoroom.com/tools/background-remover"
-          target="_blank"
-          rel="noreferrer noopener"
-          className="underline underline-offset-4"
-        >
-          Photoroom
-        </a>{' '}
-        will clean up the background for free.
-      </Note>
+          Once past the gate, the short version: the argument has been read,
+          and what is wanted at the upload slots is the reminder, not the
+          case. Says the quiet part out loud, because vendors otherwise assume
+          their phone photos are the problem and give up. They are not. */}
+      {understood && (
+        <Note>
+          Daylight, plain background, item flat.{' '}
+          <a
+            href={PHOTOROOM_URL}
+            target="_blank"
+            rel="noreferrer noopener"
+            className="underline underline-offset-4"
+          >
+            Photoroom
+          </a>{' '}
+          will clean up the background for free.
+        </Note>
+      )}
 
       <PhotoExamples />
 
-      {/* A gate, not a tick box buried in a form. The examples above are the
-          whole quality control on a listing, and they were scrollable past:
-          people reached the upload slots without having read what we ask for,
-          then sent a mirror selfie and waited a day to be asked again.
-          Someone returning to the step with photos already on it is not asked
-          twice. */}
+      {/* A gate, not a tick box buried in a form. The examples are the whole
+          quality control on a listing, and they were scrollable past: people
+          reached the upload slots without having read what we ask for, then
+          sent a mirror selfie and waited a day to be asked again.
+
+          So until it is answered, this is the only thing under the examples.
+          The slot grid, the "0 of 6 uploaded" count and the form's own Back
+          and Continue were all still on screen behind the gate, which both
+          gave away that it could be ignored and had the page counting photos
+          nobody had been invited to add yet.
+
+          Centred, because it is the one action on the screen rather than a
+          field in a column of fields. */}
       {!understood ? (
-        <div className="flex flex-col items-start gap-4 border-t border-black/10 pt-8">
-          <p className="text-sm font-bold">
-            Have a look at the examples above. Photos like the ones marked yes get an
-            offer the same day.
+        <div className="flex flex-col items-center gap-6 border-t border-black/10 pt-10 text-center">
+          <p className="measure text-sm leading-relaxed">
+            Please look at the photos above. Yours need to look like the ones marked yes,
+            so that you get the best payout and we can judge the condition properly from
+            a screen. Bad photos lead to bad payouts, so it is worth taking the time and
+            shooting them properly. If one does not work we will ask you for another, and
+            we never turn an item down over its photographs.
+          </p>
+          <p className="text-sm">
+            <a
+              href={PHOTOROOM_URL}
+              target="_blank"
+              rel="noreferrer noopener"
+              className="font-bold underline underline-offset-4"
+            >
+              Use Photoroom to clean up the background for free.
+            </a>
           </p>
           <button
             type="button"
-            onClick={() => setUnderstood(true)}
+            onClick={onUnderstood}
             className={cn(ui.btnPrimary, 'press-wide')}
           >
             Yes, I understand
@@ -1639,19 +1662,21 @@ function PhotosStep({ photos, onAdd, onDropFiles, onRemove, onUseOriginal, onMov
       </div>
       )}
 
-      <div className="flex flex-col gap-1">
-        {photos.length > 1 && (
-          <p className="text-sm">The first photo is the cover. Drag photos to reorder them{' '}
-            <span className="pointer-fine:hidden">(hold, then drag)</span>, or tap Make cover.</p>
-        )}
-        <p className="text-sm font-bold text-black">
-          {imagePreviews.length}/{MAX_IMAGES} uploaded.
-          {imagePreviews.length < REQUIRED_PHOTOS && ` At least ${REQUIRED_PHOTOS} needed.`}
-        </p>
-        {/* Only where there is a mouse to drag with. */}
-        <p className="hidden text-sm pointer-fine:block">You can also drag photos from your computer onto the boxes.</p>
-        {note && <p role="status" className="text-sm">{note}</p>}
-      </div>
+      {understood && (
+        <div className="flex flex-col gap-1">
+          {photos.length > 1 && (
+            <p className="text-sm">The first photo is the cover. Drag photos to reorder them{' '}
+              <span className="pointer-fine:hidden">(hold, then drag)</span>, or tap Make cover.</p>
+          )}
+          <p className="text-sm font-bold text-black">
+            {imagePreviews.length}/{MAX_IMAGES} uploaded.
+            {imagePreviews.length < REQUIRED_PHOTOS && ` At least ${REQUIRED_PHOTOS} needed.`}
+          </p>
+          {/* Only where there is a mouse to drag with. */}
+          <p className="hidden text-sm pointer-fine:block">You can also drag photos from your computer onto the boxes.</p>
+          {note && <p role="status" className="text-sm">{note}</p>}
+        </div>
+      )}
     </div>
   );
 }
@@ -1865,14 +1890,16 @@ function DetailsStep(props: {
             different ways. The ask now names only what no column can hold. */}
         <div className="flex flex-col gap-3">
           <FieldLabel htmlFor={`${uid}-description`}>Description</FieldLabel>
+          {/* Two lines, not five. The long version spent three of them
+              explaining which fields exist and where they appear on the page,
+              which is the form's job and not this paragraph's. */}
           <p className={ui.help}>
-            The brand, size, measurements and condition each have their own field, and the
-            page gives each one its own row. Use this for what those cannot hold: the material,
-            the cut, how it wears, where you got it, when you reach for it. Feel free to use AI
-            to help you write it. The more we know, the closer our offer lands.
+            Mention anything the fields cannot hold: the material, the cut, how it wears,
+            where you got it. Feel free to use AI to help you write it. The more we know,
+            the closer our offer lands.
           </p>
           <textarea id={`${uid}-description`} value={description} onChange={(e) => setDescription(e.target.value)} rows={5}
-            placeholder="e.g. Heavy loopback cotton, cut boxy through the body. Bought in Tokyo in 2019 and worn through two winters. The one you reach for in October."
+            placeholder="e.g. Heavy loopback cotton, cut boxy through the body. Bought in Tokyo in 2019 and worn through two winters."
             className="w-full border border-black/20 p-4 text-sm focus:border-black focus:outline-none resize-none transition-colors placeholder:text-black/35" />
           {/* Live, specific and never in the way: each note quotes the words it
               found and says what to do. None of these stops a submit. The one
@@ -1907,7 +1934,11 @@ function DetailsStep(props: {
           and deliberately does not carry either. They are never an input to
           the offer engine. */}
       <div className="flex flex-col gap-6">
-        <SectionHeading note="Both optional. Skip them and nothing changes.">
+        {/* No note on the heading. It said "both optional, skip them and
+            nothing changes", which the (optional) on each field and the
+            TrustNote under them both already say, so it was the third time
+            in one screen. */}
+        <SectionHeading>
           Two things we are curious about
         </SectionHeading>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-8">

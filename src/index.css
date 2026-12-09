@@ -136,7 +136,7 @@
      This is also why the whole family moved at once. One page at 62ch beside
      a sibling at 141 characters is the mismatch .measure warns about below,
      just one level up. */
-  .measure-prose :is(p, ul, ol):not(.not-prose) {
+  .measure-prose :is(p, ul, ol, dd):not(.not-prose, .not-prose *) {
     max-width: 62ch;
   }
 

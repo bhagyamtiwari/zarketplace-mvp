@@ -9,33 +9,6 @@ export interface ConditionOption {
   /** How many of the four bars are filled. Pristine 4, Worn 1. */
   bars: number;
   /**
-   * The colour of those bars.
-   *
-   * Colour was here once as violet and teal and came out again, correctly:
-   * four arbitrary hues ranked nothing, nobody could decode them without a
-   * key, and on a monochrome brand they read as decoration. BrandKit says
-   * colour is a signal and never a style, and that was a style.
-   *
-   * This is the other thing. The ramp runs green to terracotta, which is the
-   * one colour axis a person reads without being taught, so it ranks the
-   * tiers on sight in a grid of twenty cards where four words would have to
-   * be read one at a time. The count is what carries the meaning: four bars
-   * filled is four bars filled in greyscale, on a monochrome printout and to
-   * the eight percent of men who cannot separate the two ends of this ramp.
-   * Colour only makes it faster for everyone else.
-   *
-   * Muted on purpose, pigment rather than traffic light. Saturated green and
-   * amber would be status chips, which BrandKit bans outright, and twenty of
-   * them would fight the photographs the whole palette exists to showcase.
-   * The bottom of the scale is terracotta and not red: a Worn jacket is a
-   * price, not a fault.
-   *
-   * Every value is checked in tests/condition-colour.test.ts: at least 4.5:1
-   * on white and on zinc-50, each tier clearly apart from its neighbour, and
-   * every filled bar clearly apart from an empty one.
-   */
-  tint: string;
-  /**
    * The definition, one or two short sentences. Deliberately short enough to
    * read on a card: the vendor form stacks all four while choosing, and the
    * paragraph-length version meant nobody read any of them.
@@ -50,11 +23,32 @@ export interface ConditionOption {
 // damage, and the form already requires that in writing and in a close-up
 // photograph before a flawed item can be submitted.
 export const CONDITIONS: ConditionOption[] = [
-  { name: 'Pristine', grade: '4/4', bars: 4, tint: '#00875A', desc: 'Like new. Never worn, or worn once, with no visible wear.' },
-  { name: 'Great',    grade: '3/4', bars: 3, tint: '#3F9A33', desc: 'Lightly worn, well kept. No flaws. Ready to wear.' },
-  { name: 'Good',     grade: '2/4', bars: 2, tint: '#B57F00', desc: 'Used, with light fading or small marks. Solid shape, plenty of life left.' },
-  { name: 'Worn',     grade: '1/4', bars: 1, tint: '#CC5428', desc: 'Clear wear: fading, marks, loose threads or damage, shown in the listing.' },
+  { name: 'Pristine', grade: '4/4', bars: 4, desc: 'Like new. Never worn, or worn once, with no visible wear.' },
+  { name: 'Great',    grade: '3/4', bars: 3, desc: 'Lightly worn, well kept. No flaws. Ready to wear.' },
+  { name: 'Good',     grade: '2/4', bars: 2, desc: 'Used, with light fading or small marks. Solid shape, plenty of life left.' },
+  { name: 'Worn',     grade: '1/4', bars: 1, desc: 'Clear wear: fading, marks, loose threads or damage, shown in the listing.' },
 ];
+
+/**
+ * The colour of a filled bar. One green, every tier, Pristine to Worn.
+ *
+ * There was a ramp here, green through amber to terracotta, on the argument
+ * that warm-to-cool is the one colour axis a person reads without being
+ * taught, so it ranked the tiers on sight across a grid of cards.
+ *
+ * The count already does that, and it does it everywhere the colour cannot:
+ * in greyscale, on a monochrome printout, and for the eight percent of men
+ * who cannot separate the two ends of a green-to-red ramp. What the ramp
+ * added on top was a second, redundant encoding that cost a page of warm
+ * colour fighting the photographs, and made the bottom of the scale look
+ * like a warning about an item we are selling. A Worn jacket is a price, not
+ * a fault, and now it is drawn like one.
+ *
+ * So: one bar colour, and rank is the number of them. Checked in
+ * tests/condition-colour.test.ts at the 3:1 WCAG 1.4.11 graphic floor on
+ * both grounds it is drawn on.
+ */
+export const CONDITION_FILL = '#00875A';
 
 /** Retired tiers, mapped so an older listing still resolves to a live one. */
 const RETIRED: Record<string, string> = { Fair: 'Worn', 'As Is': 'Worn' };
