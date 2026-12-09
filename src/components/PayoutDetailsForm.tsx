@@ -193,14 +193,16 @@ export function PayoutDetailsForm({ onSaved, onCancel }: { onSaved: () => void; 
               type="tel" placeholder="+91 98765 43210" className={inputCls} />
           </div>
           <div className="flex flex-col gap-3">
-            <FieldLabel>Vendor Email</FieldLabel>
+            {/* Not a label: there is no control under it, only the address
+                we already have. A <label> here promises focus it cannot move. */}
+            <span className="text-xs font-black uppercase tracking-widest">Vendor Email</span>
             <div className="border-b border-black/10 py-4 text-sm font-bold ink-mid">{user?.email ?? profile?.email}</div>
           </div>
           <div className="flex flex-col gap-3">
-            <FieldLabel>Instagram *</FieldLabel>
+            <FieldLabel htmlFor={`${uid}-instagram`}>Instagram *</FieldLabel>
             <div className="flex items-center border-b border-black/10 focus-within:border-black transition-all">
               <span className="text-sm font-bold ink-low select-none">https://www.instagram.com/</span>
-              <input type="text" value={igHandle} disabled={locked}
+              <input id={`${uid}-instagram`} type="text" value={igHandle} disabled={locked}
                 onChange={(e) => setIgHandle(e.target.value.replace(/^@/, '').trim())}
                 placeholder="username" autoComplete="off"
                 className="flex-1 py-4 text-sm font-bold focus:outline-none placeholder:text-black/20 disabled:text-black/50" />
@@ -244,11 +246,11 @@ export function PayoutDetailsForm({ onSaved, onCancel }: { onSaved: () => void; 
               type="text" placeholder="Mumbai" className={inputCls} />
           </div>
           <div className="flex flex-col gap-3">
-            <FieldLabel>State *</FieldLabel>
+            <FieldLabel htmlFor={`${uid}-state`}>State *</FieldLabel>
             {/* Was a free-text box. Now the same list the listing form uses,
                 because this value is compared against a buyer's state and two
                 spellings of one state would silently hide a listing. */}
-            <StateSelect value={stateName} onChange={(v) => setStateName(v ?? '')} onBlur={savePartial}
+            <StateSelect id={`${uid}-state`} value={stateName} onChange={(v) => setStateName(v ?? '')} onBlur={savePartial}
               placeholder="Select your state" className={inputCls} />
           </div>
           <div className="flex flex-col gap-3">

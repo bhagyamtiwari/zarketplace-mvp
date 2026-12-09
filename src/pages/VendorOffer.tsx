@@ -910,6 +910,7 @@ function ImprovePanel({ listingId, submitting, onResubmit }: {
   listingId: string; submitting: boolean; onResubmit: () => void;
 }) {
   const { user } = useAuth();
+  const uid = React.useId();
   const [open, setOpen] = React.useState(false);
   const [description, setDescription] = React.useState('');
   const [loaded, setLoaded] = React.useState(false);
@@ -983,10 +984,11 @@ function ImprovePanel({ listingId, submitting, onResubmit }: {
   return (
     <div className="flex flex-col gap-10 border-t border-black/10 pt-12">
       <div className="flex flex-col gap-3">
-        <label className={ui.label}>
+        <label htmlFor={`${uid}-photos`} className={ui.label}>
           Add photos
         </label>
         <input
+          id={`${uid}-photos`}
           type="file" accept="image/*" multiple
           onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
           className="text-sm file:mr-4 file:border file:border-black file:bg-white file:px-5 file:py-3 file:text-[11px] file:font-black file:uppercase file:tracking-[0.2em] hover:file:bg-black hover:file:text-white file:transition-colors"
@@ -999,10 +1001,11 @@ function ImprovePanel({ listingId, submitting, onResubmit }: {
       </div>
 
       <div className="flex flex-col gap-3">
-        <label className={ui.label}>
+        <label htmlFor={`${uid}-description`} className={ui.label}>
           Description
         </label>
         <textarea
+          id={`${uid}-description`}
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           rows={5}

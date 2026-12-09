@@ -1183,12 +1183,13 @@ export function SellSubmitted({ onItems, onAnother }: { onItems: () => void; onA
 
 // A select that looks like the inputs beside it and still says it opens:
 // the native control (so the phone's own picker), with the arrow drawn back.
-function SelectBox({ value, onChange, disabled, children }: {
-  value: string; onChange: (v: string) => void; disabled?: boolean; children: React.ReactNode;
+function SelectBox({ id, value, onChange, disabled, children }: {
+  id?: string; value: string; onChange: (v: string) => void; disabled?: boolean; children: React.ReactNode;
 }) {
   return (
     <div className="relative">
       <select
+        id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}
@@ -1677,8 +1678,8 @@ function DetailsStep(props: {
               className={ui.input} />
           </div>
           <div className="flex flex-col gap-3">
-            <FieldLabel>Who is it for?</FieldLabel>
-            <SelectBox value={gender} onChange={setGender}>
+            <FieldLabel htmlFor={`${uid}-gender`}>Who is it for?</FieldLabel>
+            <SelectBox id={`${uid}-gender`} value={gender} onChange={setGender}>
               <option value="">Choose one</option>
               <option value="Men">Men</option>
               <option value="Women">Women</option>
@@ -1686,8 +1687,8 @@ function DetailsStep(props: {
             </SelectBox>
           </div>
           <div className="flex flex-col gap-3">
-            <FieldLabel>Category</FieldLabel>
-            <SelectBox value={selectedCategory} onChange={(v) => { setSelectedCategory(v); setSizeType(''); }}>
+            <FieldLabel htmlFor={`${uid}-category`}>Category</FieldLabel>
+            <SelectBox id={`${uid}-category`} value={selectedCategory} onChange={(v) => { setSelectedCategory(v); setSizeType(''); }}>
               <option value="">Choose a category</option>
               <option value="Tops">Tops</option>
               <option value="Bottoms">Bottoms</option>
@@ -1697,8 +1698,8 @@ function DetailsStep(props: {
             </SelectBox>
           </div>
           <div className="flex flex-col gap-3">
-            <FieldLabel>Size</FieldLabel>
-            <SelectBox value={sizeType} onChange={setSizeType} disabled={!selectedCategory}>
+            <FieldLabel htmlFor={`${uid}-size`}>Size</FieldLabel>
+            <SelectBox id={`${uid}-size`} value={sizeType} onChange={setSizeType} disabled={!selectedCategory}>
               <option value="">{selectedCategory ? 'Choose a size' : 'Choose a category first'}</option>
               {selectedCategory && CATEGORY_SIZES[selectedCategory]?.map((t) => (<option key={t} value={t}>{t}</option>))}
             </SelectBox>
@@ -1779,7 +1780,7 @@ function DetailsStep(props: {
                   const isRequired = measures.required.some((r) => r.key === m.key);
                   return (
                     <div key={m.key} className="flex flex-col gap-3">
-                      <FieldLabel optional={!isRequired}>
+                      <FieldLabel htmlFor={`${uid}-m-${m.key}`} optional={!isRequired}>
                         {m.step != null && guide && (
                           // Same mark as the drawing: a filled black circle with
                           // the number reversed out. Hidden from screen readers,
@@ -1795,6 +1796,7 @@ function DetailsStep(props: {
                       </FieldLabel>
                       <div className="flex items-baseline gap-2">
                         <input
+                          id={`${uid}-m-${m.key}`}
                           type="number" inputMode="decimal" min="1" step="any"
                           value={measurements[m.key] ?? ''}
                           onChange={(e) => setMeasurements((prev) => ({ ...prev, [m.key]: e.target.value }))}
