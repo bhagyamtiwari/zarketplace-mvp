@@ -33,8 +33,11 @@ function stripIgUrl(v: string | null | undefined): string {
   return v.replace(/^https?:\/\/(www\.)?instagram\.com\//, '').replace(/\/$/, '');
 }
 
-function FieldLabel({ children }: { children: React.ReactNode }) {
-  return <label className="text-xs font-black uppercase tracking-widest">{children}</label>;
+// htmlFor is optional because a few of these sit above read-only text (the
+// vendor's own email) rather than above a field, and a label pointing at
+// nothing is worse than no label.
+function FieldLabel({ children, htmlFor }: { children: React.ReactNode; htmlFor?: string }) {
+  return <label htmlFor={htmlFor} className="text-xs font-black uppercase tracking-widest">{children}</label>;
 }
 
 const inputCls =
@@ -50,6 +53,7 @@ const noteCls = 'text-xs font-normal leading-relaxed ink-mid';
 export function PayoutDetailsForm({ onSaved, onCancel }: { onSaved: () => void; onCancel?: () => void }) {
   const { user, profile, refreshProfile } = useAuth();
 
+  const uid = React.useId();
   const [fullName, setFullName] = React.useState('');
   const [phone, setPhone] = React.useState('');
   const [igHandle, setIgHandle] = React.useState('');
@@ -179,13 +183,13 @@ export function PayoutDetailsForm({ onSaved, onCancel }: { onSaved: () => void; 
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-8">
           <div className="flex flex-col gap-3">
-            <FieldLabel>Full Name *</FieldLabel>
-            <input value={fullName} onChange={(e) => setFullName(e.target.value)} onBlur={savePartial}
+            <FieldLabel htmlFor={`${uid}-name`}>Full Name *</FieldLabel>
+            <input id={`${uid}-name`} value={fullName} onChange={(e) => setFullName(e.target.value)} onBlur={savePartial}
               type="text" placeholder="Full name as on your UPI account" className={inputCls} />
           </div>
           <div className="flex flex-col gap-3">
-            <FieldLabel>Phone Number *</FieldLabel>
-            <input value={phone} onChange={(e) => setPhone(e.target.value)} onBlur={savePartial}
+            <FieldLabel htmlFor={`${uid}-phone`}>Phone Number *</FieldLabel>
+            <input id={`${uid}-phone`} value={phone} onChange={(e) => setPhone(e.target.value)} onBlur={savePartial}
               type="tel" placeholder="+91 98765 43210" className={inputCls} />
           </div>
           <div className="flex flex-col gap-3">
@@ -225,18 +229,18 @@ export function PayoutDetailsForm({ onSaved, onCancel }: { onSaved: () => void; 
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-8">
           <div className="flex flex-col gap-3 sm:col-span-2">
-            <FieldLabel>Address *</FieldLabel>
-            <input value={address} onChange={(e) => setAddress(e.target.value)} onBlur={savePartial}
+            <FieldLabel htmlFor={`${uid}-address`}>Address *</FieldLabel>
+            <input id={`${uid}-address`} value={address} onChange={(e) => setAddress(e.target.value)} onBlur={savePartial}
               type="text" placeholder="Flat / House no., Street" className={inputCls} />
           </div>
           <div className="flex flex-col gap-3">
-            <FieldLabel>Landmark</FieldLabel>
-            <input value={landmark} onChange={(e) => setLandmark(e.target.value)} onBlur={savePartial}
+            <FieldLabel htmlFor={`${uid}-landmark`}>Landmark</FieldLabel>
+            <input id={`${uid}-landmark`} value={landmark} onChange={(e) => setLandmark(e.target.value)} onBlur={savePartial}
               type="text" placeholder="Optional" className={inputCls} />
           </div>
           <div className="flex flex-col gap-3">
-            <FieldLabel>City *</FieldLabel>
-            <input value={city} onChange={(e) => setCity(e.target.value)} onBlur={savePartial}
+            <FieldLabel htmlFor={`${uid}-city`}>City *</FieldLabel>
+            <input id={`${uid}-city`} value={city} onChange={(e) => setCity(e.target.value)} onBlur={savePartial}
               type="text" placeholder="Mumbai" className={inputCls} />
           </div>
           <div className="flex flex-col gap-3">
@@ -248,8 +252,8 @@ export function PayoutDetailsForm({ onSaved, onCancel }: { onSaved: () => void; 
               placeholder="Select your state" className={inputCls} />
           </div>
           <div className="flex flex-col gap-3">
-            <FieldLabel>Pincode *</FieldLabel>
-            <input value={pincode} onChange={(e) => setPincode(e.target.value.replace(/\D/g, '').slice(0, 6))} onBlur={savePartial}
+            <FieldLabel htmlFor={`${uid}-pincode`}>Pincode *</FieldLabel>
+            <input id={`${uid}-pincode`} value={pincode} onChange={(e) => setPincode(e.target.value.replace(/\D/g, '').slice(0, 6))} onBlur={savePartial}
               type="text" inputMode="numeric" placeholder="400001" className={inputCls} />
           </div>
         </div>

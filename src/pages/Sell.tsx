@@ -1329,9 +1329,12 @@ function PhotoExamples() {
   );
 }
 
-function FieldLabel({ children, optional }: { children: React.ReactNode; optional?: boolean }) {
+// htmlFor is optional: several of these head a group of buttons (Who is it
+// for?, Category, Size) rather than a single control, and those need a
+// labelled group instead, which is a bigger change than naming a field.
+function FieldLabel({ children, optional, htmlFor }: { children: React.ReactNode; optional?: boolean; htmlFor?: string }) {
   return (
-    <label className={cn('flex items-baseline gap-2', ui.label)}>
+    <label htmlFor={htmlFor} className={cn('flex items-baseline gap-2', ui.label)}>
       {children}
       {optional && <span className="font-normal">(optional)</span>}
     </label>
@@ -1640,6 +1643,7 @@ function DetailsStep(props: {
     description, setDescription, paidAmount, setPaidAmount, hopedAmount, setHopedAmount,
     measurements, setMeasurements, unit, setUnit,
   } = props;
+  const uid = React.useId();
   const measures = measurementsFor(selectedCategory);
   const guide = MEASURE_GUIDES[selectedCategory] ?? null;
   // No condition on this step, so nothing here can contradict a grade yet.
@@ -1663,13 +1667,13 @@ function DetailsStep(props: {
         <SectionHeading>Item details</SectionHeading>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-8">
           <div className="flex flex-col gap-3">
-            <FieldLabel>What is it?</FieldLabel>
-            <input value={title} onChange={(e) => setTitle(e.target.value)} type="text" placeholder="e.g. Vintage 90s Biker Jacket"
+            <FieldLabel htmlFor={`${uid}-title`}>What is it?</FieldLabel>
+            <input id={`${uid}-title`} value={title} onChange={(e) => setTitle(e.target.value)} type="text" placeholder="e.g. Vintage 90s Biker Jacket"
               className={ui.input} />
           </div>
           <div className="flex flex-col gap-3">
-            <FieldLabel>Brand</FieldLabel>
-            <input value={brand} onChange={(e) => setBrand(e.target.value)} type="text" placeholder="e.g. Levi's"
+            <FieldLabel htmlFor={`${uid}-brand`}>Brand</FieldLabel>
+            <input id={`${uid}-brand`} value={brand} onChange={(e) => setBrand(e.target.value)} type="text" placeholder="e.g. Levi's"
               className={ui.input} />
           </div>
           <div className="flex flex-col gap-3">
@@ -1700,8 +1704,8 @@ function DetailsStep(props: {
             </SelectBox>
           </div>
           <div className="flex flex-col gap-3">
-            <FieldLabel optional>Size detail</FieldLabel>
-            <input value={sizeDetail} onChange={(e) => setSizeDetail(e.target.value)} type="text" placeholder="e.g. 34x30 or Oversized fit"
+            <FieldLabel htmlFor={`${uid}-sizedetail`} optional>Size detail</FieldLabel>
+            <input id={`${uid}-sizedetail`} value={sizeDetail} onChange={(e) => setSizeDetail(e.target.value)} type="text" placeholder="e.g. 34x30 or Oversized fit"
               className={ui.input} />
           </div>
         </div>
@@ -1822,14 +1826,14 @@ function DetailsStep(props: {
             everything twice and a fifth of it grades the same item two
             different ways. The ask now names only what no column can hold. */}
         <div className="flex flex-col gap-3">
-          <FieldLabel>Description</FieldLabel>
+          <FieldLabel htmlFor={`${uid}-description`}>Description</FieldLabel>
           <p className={ui.help}>
             The brand, size, measurements and condition each have their own field, and the
             page gives each one its own row. Use this for what those cannot hold: the material,
             the cut, how it wears, where you got it, when you reach for it. Feel free to use AI
             to help you write it. The more we know, the closer our offer lands.
           </p>
-          <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={5}
+          <textarea id={`${uid}-description`} value={description} onChange={(e) => setDescription(e.target.value)} rows={5}
             placeholder="e.g. Heavy loopback cotton, cut boxy through the body. Bought in Tokyo in 2019 and worn through two winters. The one you reach for in October."
             className="w-full border border-black/20 p-4 text-sm focus:border-black focus:outline-none resize-none transition-colors placeholder:text-black/35" />
           {/* Live, specific and never in the way: each note quotes the words it
@@ -1870,10 +1874,10 @@ function DetailsStep(props: {
         </SectionHeading>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-8">
           <div className="flex flex-col gap-3">
-            <FieldLabel optional>What you paid for it</FieldLabel>
+            <FieldLabel htmlFor={`${uid}-paid`} optional>What you paid for it</FieldLabel>
             <div className="flex items-baseline gap-2">
               <span className="text-sm">Rs.</span>
-              <input
+              <input id={`${uid}-paid`}
                 type="number" inputMode="numeric" min="0" max="1000000" step="1"
                 value={paidAmount}
                 onChange={(e) => setPaidAmount(e.target.value)}
@@ -1883,10 +1887,10 @@ function DetailsStep(props: {
             </div>
           </div>
           <div className="flex flex-col gap-3">
-            <FieldLabel optional>What you were hoping for</FieldLabel>
+            <FieldLabel htmlFor={`${uid}-hoped`} optional>What you were hoping for</FieldLabel>
             <div className="flex items-baseline gap-2">
               <span className="text-sm">Rs.</span>
-              <input
+              <input id={`${uid}-hoped`}
                 type="number" inputMode="numeric" min="0" max="1000000" step="1"
                 value={hopedAmount}
                 onChange={(e) => setHopedAmount(e.target.value)}
@@ -1932,6 +1936,7 @@ function ConditionStep({
   confirmsAuthentic: boolean | null; setConfirmsAuthentic: (v: boolean) => void;
   flawsDescription: string; setFlawsDescription: (v: string) => void;
 }) {
+  const uid = React.useId();
   return (
     <div className="flex flex-col gap-12">
       <div className="flex flex-col gap-6">
@@ -1985,8 +1990,8 @@ function ConditionStep({
               className="overflow-hidden sm:order-last sm:col-span-2"
             >
               <div className="flex flex-col gap-3">
-                <FieldLabel>Describe the flaw</FieldLabel>
-                <textarea value={flawsDescription} onChange={(e) => setFlawsDescription(e.target.value)} rows={3}
+                <FieldLabel htmlFor={`${uid}-flaw`}>Describe the flaw</FieldLabel>
+                <textarea id={`${uid}-flaw`} value={flawsDescription} onChange={(e) => setFlawsDescription(e.target.value)} rows={3}
                   placeholder="e.g. small stain on the left cuff, loose stitching on the hem"
                   className="w-full border border-black/20 p-4 text-sm focus:border-black focus:outline-none resize-none transition-colors placeholder:text-black/35" />
                 <TrustNote>Add a close-up in Photos. Undisclosed flaws are what disputes are made of.</TrustNote>

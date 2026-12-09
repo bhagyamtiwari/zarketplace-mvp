@@ -16,6 +16,10 @@ interface Props {
   /** Label for the empty option, e.g. "Select your state" or "All of India". */
   placeholder: string;
   className?: string;
+  /** So a <label htmlFor> can point at the select. aria-label names the
+      control but connects no label to it, and a label that points at nothing
+      is worse than none: clicking it moves focus nowhere. */
+  id?: string;
   'aria-label'?: string;
   autoFocus?: boolean;
   /**
@@ -44,6 +48,7 @@ export function StateSelect({
         onChange={(e) => onChange((e.target.value || null) as IndianState | null)}
         onBlur={onBlur}
         autoFocus={autoFocus}
+        id={rest.id}
         aria-label={rest['aria-label']}
         className={className}
       >
@@ -68,6 +73,7 @@ export function StateSelect({
       onChange={(e) => onChange((e.target.value || null) as IndianState | null)}
       onBlur={onBlur}
       autoFocus={autoFocus}
+      id={rest.id}
       aria-label={rest['aria-label']}
       className={className}
     >
