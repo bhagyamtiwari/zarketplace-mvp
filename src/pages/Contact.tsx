@@ -45,7 +45,7 @@ export function Contact() {
           <h1 className="text-4xl sm:text-5xl font-black tracking-tighter uppercase">Contact Us</h1>
         </div>
 
-        <div className="measure-prose flex flex-col gap-8 text-black body-longform">
+        <div className="flex flex-col gap-8 text-black body-longform">
           <p>
             Email, Instagram and WhatsApp all reach us. Email is best for anything about an order, since
             we can look it up while we reply.

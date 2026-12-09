@@ -38,14 +38,14 @@ export function BuyerProtection() {
           <p className="body-longform font-bold">Every order on zarketplace is covered by Buyer Protection.</p>
         </div>
 
-        <div className="measure-prose flex flex-col gap-12 text-black body-longform [&>p+p]:-mt-8">
+        <div className="flex flex-col gap-12 text-black body-longform [&>p+p]:-mt-8">
           {/* The buyer's version of How selling works: the journey first. */}
           <ProcessFlow steps={PROTECTION_FLOW} />
 
           {/* What the promise is made of. Outlined like the steps above, so the
               page has one box style, not two. */}
           <div className="flex flex-col gap-4">
-            <ul className="not-prose grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {PROMISES.map((p) => (
                 <li key={p.title} className="flex flex-col gap-2 border border-black/15 px-5 py-4">
                   <h2 className="text-[15px] font-bold leading-snug">{p.title}</h2>

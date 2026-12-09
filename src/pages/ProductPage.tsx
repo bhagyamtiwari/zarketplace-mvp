@@ -24,6 +24,7 @@ import { Loading, LoadError } from '../components/Loading';
 import { DUR, EASE, fadeRise } from '../lib/motion';
 
 import { ConditionBars } from '../components/ConditionBars';
+import { RichText } from '../components/RichText';
 const plog = log('product');
 
 type Unit = 'in' | 'cm';
@@ -729,7 +730,10 @@ export function ProductPage() {
             <section id="flaws" className="mt-10 flex scroll-mt-32 flex-col gap-3">
               <h2 className="text-[15px] font-bold">Item description</h2>
               {listing.description && (
-                <p className="text-sm leading-relaxed whitespace-pre-line">{listing.description}</p>
+                // The vendor's own formatting, from the same renderer the
+                // editor previews with. Markers only, never HTML: see
+                // lib/richText.
+                <RichText source={listing.description} />
               )}
               {listing.has_flaws && listing.flaws_description && (
                 <p className="text-sm leading-relaxed">

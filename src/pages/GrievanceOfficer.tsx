@@ -23,7 +23,7 @@ export function GrievanceOfficer() {
           <h1 className="text-4xl sm:text-5xl font-black tracking-tighter uppercase">Grievance Officer</h1>
         </div>
 
-        <div className="measure-prose flex flex-col gap-12 text-black body-longform [&>p+p]:-mt-8">
+        <div className="flex flex-col gap-12 text-black body-longform [&>p+p]:-mt-8">
           <p>
             If something goes wrong with an order, write to us and we will take
             it up. This page exists so you always know who is accountable.

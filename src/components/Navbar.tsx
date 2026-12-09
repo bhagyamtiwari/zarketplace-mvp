@@ -209,7 +209,7 @@ export function Navbar() {
                       ))}
                       <SubLink to="/contact" onClick={closeMenu}>Contact us</SubLink>
                       <button
-                        onClick={async () => { await signOut(); closeMenu(); navigate('/'); }}
+                        onClick={async () => { closeMenu(); navigate('/'); await signOut(); }}
                         className="press self-start py-2.5 text-[15px]"
                       >
                         Sign out
@@ -310,10 +310,13 @@ function SubLink({ to, onClick, children }: { to: string; onClick: () => void; c
   );
 }
 
+// "Orders", not "Your orders". It is your account; saying so on every row of
+// your own menu is four possessives doing no work, and it made the longest
+// label in the bar out of the shortest idea.
 const ACCOUNT_LINKS = [
-  { to: '/account/orders', label: 'Your orders' },
-  { to: '/account/items', label: 'Your items' },
-  { to: '/account/payouts', label: 'Your payouts' },
+  { to: '/account/orders', label: 'Orders' },
+  { to: '/account/items', label: 'Items' },
+  { to: '/account/payouts', label: 'Payouts' },
   { to: '/account/profile', label: 'Profile' },
 ];
 
@@ -381,10 +384,10 @@ function AccountMenu({ offerIds }: { offerIds: string[] }) {
       <div className={cn(NAV, 'relative flex items-center py-7')}>
         <Link
           to="/account"
-          aria-label={offers > 0 ? `Your account, ${offerNotice(offers).toLowerCase()}` : 'Your account'}
+          aria-label={offers > 0 ? `Account, ${offerNotice(offers).toLowerCase()}` : 'Account'}
           className="hover:underline underline-offset-[6px] decoration-2"
         >
-          Your account
+          Account
         </Link>
         <button
           type="button"
@@ -432,7 +435,9 @@ function AccountMenu({ offerIds }: { offerIds: string[] }) {
           <button
             type="button"
             role="menuitem"
-            onClick={async () => { setOpen(false); await signOut(); navigate('/'); }}
+            /* Navigate first: signing out underneath a page that needs auth
+               renders its sign-in form for a frame before the route changes. */
+            onClick={async () => { setOpen(false); navigate('/'); await signOut(); }}
             className="w-full border-t border-black/10 px-5 py-3 text-left text-sm hover:bg-zinc-100"
           >
             Sign out

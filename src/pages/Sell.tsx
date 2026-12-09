@@ -33,6 +33,7 @@ import { trackEvent } from '../lib/analytics';
 import { CONDITIONS } from '../lib/condition';
 import { log } from '../lib/log';
 import { scrollToTop } from '../lib/scrollToTop';
+import { RichTextArea } from '../components/RichTextArea';
 import { normalizePhoto } from '../lib/images';
 import { uploadListingPhoto } from '../lib/listingPhotos';
 import { usePhotoDrop } from '../lib/photoDrop';
@@ -65,7 +66,9 @@ const PUBLISH_CONFIRMATIONS: Array<{ key: string; label: string }> = [
   // and both look identical to us until a courier arrives at an empty door.
   {
     key: 'heldReady',
-    label: 'If I accept an offer, I will keep this item packed and unworn, in the condition I described, and will not sell it anywhere else until it is bought or I withdraw it.',
+    // "in the condition I described" came out: the accuracy line above
+    // already carries that, and this one is the longest thing on the step.
+    label: 'If I accept an offer, I will keep this item packed and unworn, and will not sell it anywhere else, until it is bought or I withdraw it.',
   },
 ];
 
@@ -178,25 +181,24 @@ const REQUIRED_PHOTOS = PHOTO_SLOTS.filter((p) => p.required).length;
 // pieces nobody predicted, so this says what we want and leaves the reject to
 // a human.
 const WHAT_WE_BUY: string[] = [
-  'Branded and oversized t-shirts',
-  'Hoodies and sweatshirts',
+  'T-shirts, hoodies and sweatshirts',
   'Jackets and outerwear',
-  'Branded pants, denim and cargos',
+  'Denim, pants and cargos',
   'Sneakers',
-  'Vintage and archival designer',
+  'Vintage and designer',
 ];
 
 const WHAT_WE_DONT_BUY: string[] = [
   'Ethnic and formal wear',
   'Unbranded fast fashion',
-  'Replicas and first copies',
-  'Anything worn out or heavily damaged',
+  'Replicas',
+  'Worn out or badly damaged',
 ];
 
 // Named, because "streetwear" is a word people read as whatever happens to be
-// in their own wardrobe.
-const BRANDS_WE_WANT =
-  "Nike, Adidas, Puma, Ralph Lauren, Carhartt, St\u00fcssy, Supreme, Levi's, Tommy Hilfiger, The North Face";
+// in their own wardrobe. Seven, not ten: the three that came off were the
+// ones nobody needed telling about.
+const BRANDS_WE_WANT = 'Nike, Adidas, Puma, Ralph Lauren, Carhartt, St\u00fcssy, Supreme';
 
 // MODEL.md §8: "it didn't fit" is the biggest single cause of returns in used
 // clothing, and a tag size does not prevent it. A vintage L and a modern L are
@@ -431,6 +433,10 @@ export function SellInner({ initialStep = 0 }: { initialStep?: number } = {}) {
   // Continue: until the gate is answered there is nowhere to continue to.
   // Someone who already has photos on the step has been through it.
   const [photoRulesRead, setPhotoRulesRead] = React.useState(false);
+  // Answering the gate swaps a tall preface for the upload slots. Without
+  // this you are left wherever the button was, which is most of a screen
+  // below the first empty box.
+  const readPhotoRules = () => { setPhotoRulesRead(true); scrollToTop(); };
   const uploadPhoto = React.useCallback((file: File): Promise<string> => {
     const existing = uploadsRef.current.get(file);
     if (existing) return existing;
@@ -983,7 +989,7 @@ export function SellInner({ initialStep = 0 }: { initialStep?: number } = {}) {
                 adding={adding}
                 note={photoNote}
                 understood={photoRulesRead || photos.length > 0}
-                onUnderstood={() => setPhotoRulesRead(true)}
+                onUnderstood={readPhotoRules}
               />
             )}
 
@@ -1253,8 +1259,7 @@ function WhatWeBuy() {
         </div>
       </div>
       <Note>
-        Brands that do well here: {BRANDS_WE_WANT}. If you are not sure whether something
-        fits, send it anyway and we will tell you.
+        Brands that do well here: {BRANDS_WE_WANT}. Not sure? Send it and we will tell you.
       </Note>
     </div>
   );
@@ -1266,29 +1271,25 @@ function WhatWeBuy() {
 // written rules rather than to a row of broken-image icons, and BT can add
 // the assets one at a time without a code change each time.
 //
-// Men's and women's examples both, because "a good photo" is read against
-// whatever the vendor owns, and the men-only set quietly suggested we only
-// want menswear.
+// One garment, four ways, and only one of them works. The set used to be
+// three unrelated photographs, which left the vendor comparing a good shot
+// of one thing against a bad shot of another and guessing what the
+// difference was meant to be. Same hoodie in all four, so the only variable
+// is the photograph.
 //
-// Served from public/seller-photos as 800px jpgs. The originals were 1254px
-// PNGs at about 2 MB each, which is a fifth of the whole page budget spent on
-// three thumbnails that render at roughly 150px.
+// Served from public/seller-photos as 800px jpgs: the originals are ~1240px
+// PNGs at about 2 MB each, which is a fifth of the page budget spent on four
+// thumbnails that render at roughly 150px.
 //
-// The -w entries are the women's set, not shot yet. They are listed now so
-// that dropping the files in is the whole job.
-// Sentences, not labels, and short enough to sit on one line under a third
-// of the column. They were fragments ("Flat, daylight, whole item in frame")
-// that wrapped to two lines and read as a spec rather than an instruction.
+// Sentences, and short enough to sit on one line under a quarter of the
+// column.
 const PHOTOROOM_URL = 'https://www.photoroom.com/tools/background-remover';
 
 const PHOTO_EXAMPLES: Array<{ src: string; caption: string; good: boolean }> = [
   { src: '/seller-photos/photo-good.jpg', caption: 'Lay it flat in daylight.', good: true },
-  { src: '/seller-photos/photo-good-w.jpg', caption: 'Show the whole item.', good: true },
-  { src: '/seller-photos/photo-bad-clutter.jpg', caption: 'Not crumpled in dim light.', good: false },
-  { src: '/seller-photos/photo-bad-clutter-w.jpg', caption: 'Not with clutter in frame.', good: false },
-  { src: '/seller-photos/photo-bad-selfie.jpg', caption: 'Not a mirror selfie.', good: false },
-  { src: '/seller-photos/photo-bad-selfie-w.jpg', caption: 'Not with feet in shot.', good: false },
-  { src: '/seller-photos/photo-bad-hanger.jpg', caption: 'Not twisted on a hanger.', good: false },
+  { src: '/seller-photos/photo-bad-bed.jpg', caption: 'Not crumpled on a bed.', good: false },
+  { src: '/seller-photos/photo-bad-hanger.jpg', caption: 'Not on a hanger in dim light.', good: false },
+  { src: '/seller-photos/photo-bad-selfie.jpg', caption: 'Not worn in a mirror.', good: false },
 ];
 
 // "We will ask again", not "we will reject you". MODEL.md section 9 rejects
@@ -1307,7 +1308,7 @@ function PhotoExamples() {
   return (
     <div className="flex flex-col gap-5">
       {shown.length > 0 && (
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {shown.map((ex) => (
             <figure key={ex.src} className="flex flex-col gap-2">
               {/* 3:4, not square. BrandKit fixes the product ratio at 3:4
@@ -1328,7 +1329,7 @@ function PhotoExamples() {
                     ex.good ? 'bg-black text-white' : 'bg-white text-black',
                   )}
                 >
-                  {ex.good ? 'Yes' : 'No'}
+                  {ex.good ? 'Good' : 'Bad'}
                 </span>
                 <span
                   aria-hidden
@@ -1376,7 +1377,10 @@ function SectionHeading({ children, note }: { children: React.ReactNode; note?: 
   return (
     <div className="flex flex-col gap-1.5">
       <h3 className={ui.sectionTitle}>{children}</h3>
-      {note && <p className="text-sm font-normal leading-relaxed text-black measure">{note}</p>}
+      {/* No width of its own. This was capped at .measure while ui.help
+          under the very next field ran the full column, so Item details and
+          Description disagreed about where the text stops. */}
+      {note && <p className="text-sm font-normal leading-relaxed text-black">{note}</p>}
     </div>
   );
 }
@@ -1549,28 +1553,30 @@ function PhotosStep({ photos, onAdd, onDropFiles, onRemove, onUseOriginal, onMov
           Centred, because it is the one action on the screen rather than a
           field in a column of fields. */}
       {!understood ? (
-        <div className="flex flex-col items-center gap-6 border-t border-black/10 pt-10 text-center">
-          <p className="measure text-sm leading-relaxed">
-            Please look at the photos above. Yours need to look like the ones marked yes,
-            so that you get the best payout and we can judge the condition properly from
-            a screen. Bad photos lead to bad payouts, so it is worth taking the time and
-            shooting them properly. If one does not work we will ask you for another, and
-            we never turn an item down over its photographs.
-          </p>
-          <p className="text-sm">
+        <div className="flex flex-col gap-8">
+          <p className="text-sm leading-relaxed">
+            Make yours look like the one marked good. Bad photos mean a lower offer.{' '}
             <a
               href={PHOTOROOM_URL}
               target="_blank"
               rel="noreferrer noopener"
               className="font-bold underline underline-offset-4"
             >
-              Use Photoroom to clean up the background for free.
-            </a>
+              Photoroom
+            </a>{' '}
+            clears the background for free.
           </p>
+
+          {/* What we buy was on the intro page, which a returning vendor goes
+              straight past. Both questions a submission can fail on, is the
+              photograph right and is the item something we take, are answered
+              here on the same screen, before a single upload slot. */}
+          <WhatWeBuy />
+
           <button
             type="button"
             onClick={onUnderstood}
-            className={cn(ui.btnPrimary, 'press-wide')}
+            className={cn(ui.btnPrimary, 'press-wide self-start')}
           >
             Yes, I understand
           </button>
@@ -1729,7 +1735,7 @@ function DetailsStep(props: {
           banned-phrase check reads from: "3 hoodies bundle" is typed into
           What is it. */}
       <div className="flex flex-col gap-6">
-        <SectionHeading note="One item per form. If you have five of the same thing, send them as five separate submissions, because we price and buy each one on its own.">
+        <SectionHeading note="One item per form. Five of the same thing means five submissions: we price each one on its own.">
           Item details
         </SectionHeading>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-8">
@@ -1913,13 +1919,16 @@ function DetailsStep(props: {
             explaining which fields exist and where they appear on the page,
             which is the form's job and not this paragraph's. */}
         <p className={ui.help}>
-          Mention anything the fields cannot hold: the material, the cut, how it wears,
-          where you got it. Feel free to use AI to help you write it. The more we know,
-          the closer our offer lands.
+          The material, the cut, how it wears, where you got it. The more we know, the
+          closer our offer lands.
         </p>
-        <textarea id={`${uid}-description`} value={description} onChange={(e) => setDescription(e.target.value)} rows={5}
-            placeholder="e.g. Heavy loopback cotton, cut boxy through the body. Bought in Tokyo in 2019 and worn through two winters."
-            className="w-full border border-black/20 p-4 text-sm focus:border-black focus:outline-none resize-none transition-colors placeholder:text-black/35" />
+        <RichTextArea
+          id={`${uid}-description`}
+          value={description}
+          onChange={setDescription}
+          rows={6}
+          placeholder="e.g. Heavy loopback cotton, cut boxy through the body. Bought in Tokyo in 2019 and worn through two winters."
+        />
           {/* Live, specific and never in the way: each note quotes the words it
               found and says what to do. None of these stops a submit. The one
               that does, a description grading the item differently from the
@@ -1988,9 +1997,8 @@ function DetailsStep(props: {
           </div>
         </div>
         <TrustNote full>
-          Neither of these affects the offer we make. We work the offer out from what the
-          item is and what it resells for. We ask because it helps us get better at pricing,
-          and because we would rather know what you had in mind.
+          Neither affects your offer. We ask because it helps us price better, and because
+          we would rather know what you had in mind.
         </TrustNote>
       </div>
     </div>
@@ -2131,8 +2139,13 @@ function LastStep({
       {/* Three lines, all load-bearing. One item is the rule that makes a
           listing a listing; accuracy carries flaws and authenticity; and the
           third is the one the patient lane actually runs on. */}
-      <div className="flex flex-col gap-1">
+      {/* gap-6 to the heading like every other section, and nothing between
+          the rows: each one draws its own rule, so a gap put a 4px gutter
+          through the middle of the list and left the heading sitting on top
+          of the first line. */}
+      <div className="flex flex-col gap-6">
         <SectionHeading>Three things to confirm</SectionHeading>
+        <div className="flex flex-col">
         {PUBLISH_CONFIRMATIONS.map((item) => {
           const on = !!declarations[item.key];
           const missing = showRequired && !on;
@@ -2159,6 +2172,7 @@ function LastStep({
             </button>
           );
         })}
+        </div>
       </div>
     </div>
   );
@@ -2206,15 +2220,19 @@ function SellIntro({ onStart }: { onStart: () => void }) {
         ))}
       </ol>
 
-      {/* Before the form, not inside it. Someone holding a saree should learn
-          it is not for us here, rather than after six photo uploads. */}
-      <WhatWeBuy />
+      {/* What we buy moved to the first step of the form, beside the photo
+          examples, so the two things a submission fails on are answered in
+          one place. This page is the four steps and the way in, nothing
+          else.
 
-      <div className="flex flex-col items-center gap-5">
+          Start selling is full width at every size now. It was the only
+          thing on the page you can actually do and it sat centred and
+          auto-width under a list, reading as a footnote to the steps. */}
+      <div className="flex flex-col gap-5">
         <button
           type="button"
           onClick={onStart}
-          className="press w-full sm:w-auto bg-black px-10 py-5 text-xs font-black uppercase tracking-[0.3em] text-white transition-colors hover:bg-zinc-800"
+          className="press-wide w-full bg-black px-10 py-6 text-sm font-black uppercase tracking-[0.3em] text-white transition-colors hover:bg-zinc-800"
         >
           Start selling
         </button>

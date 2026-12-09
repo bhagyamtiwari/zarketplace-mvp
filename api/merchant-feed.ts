@@ -98,6 +98,24 @@ const GOOGLE_CATEGORY: Record<string, string> = {
 };
 const GENDER: Record<string, string> = { Men: 'male', Women: 'female', Unisex: 'unisex' };
 
+
+/**
+ * The vendor's description is stored with a few markers in it (## heading,
+ * ### subheading, **bold**, *italic*): see src/lib/richText. A crawler and a
+ * shopping feed cannot show formatting, so they get the words without them.
+ *
+ * A copy, not an import: api/ is outside the app's tsconfig and ships with no
+ * module graph. Keep it in step with richTextToPlain in src/lib/richText.
+ */
+function plainDescription(src: string): string {
+  return src
+    .replace(/\r\n/g, '\n')
+    .replace(/^#{2,3} /gm, '')
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/\*(.+?)\*/g, '$1')
+    .trim();
+}
+
 export default async function handler(_req: any, res: any) {
   const [rows, cfgRows, rates] = await Promise.all([
     pg<Row>('public_listings?select=id,sku,title,brand,description,price,sale_price,free_shipping,shipping_category,category,gender,size,size_type,condition,image_url,image_urls&order=created_at.desc&limit=5000').catch(() => []),
@@ -128,7 +146,8 @@ export default async function handler(_req: any, res: any) {
       const size = l.size_type?.trim() || l.size?.trim() || '';
       const title = `${shoppingTitle(name)}${size ? `, size ${size}` : ''} (pre-owned)`.slice(0, 150);
       const description = (l.description?.trim()
-        || `Pre-owned ${name}${size ? `, size ${size}` : ''}${l.condition ? `, in ${l.condition.toLowerCase()} condition` : ''}. Checked at our hub and sold and shipped by zarketplace.`).slice(0, 5000);
+        ? plainDescription(l.description)
+        : `Pre-owned ${name}${size ? `, size ${size}` : ''}${l.condition ? `, in ${l.condition.toLowerCase()} condition` : ''}. Checked at our hub and sold and shipped by zarketplace.`).slice(0, 5000);
       const extra = (l.image_urls ?? []).filter((u) => u && u !== l.image_url && u.startsWith('http')).slice(0, 10);
       const ship = !l.free_shipping && l.shipping_category ? rate.get(l.shipping_category) ?? 0 : 0;
       const lines = [

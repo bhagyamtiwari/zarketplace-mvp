@@ -219,10 +219,15 @@ export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signI
     }
   };
 
+  // "Sign in / Create account": there is no separate sign-up. A number we
+  // have not seen before becomes an account on the first code, and a heading
+  // that only said Sign in made people with no account think they were in
+  // the wrong place.
   const heading =
     mode === 'details' ? 'Almost there'
       : mode === 'forgot' ? 'Reset password'
-        : 'Sign in';
+        : mode === 'password' ? 'Sign in'
+          : 'Sign in / Create account';
 
   const subheading =
     mode === 'details' ? 'Tell us who you are'

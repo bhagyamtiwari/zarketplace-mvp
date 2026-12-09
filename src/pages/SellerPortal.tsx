@@ -237,7 +237,7 @@ export function VendorPortalView({ view = 'items', tab, onTab, listings, offers,
         {/* Sending another item is the thing to do most often from here, so
             it is the one button on the page, beside the item tabs. */}
         <div className="flex flex-wrap items-center justify-between gap-4">
-        <nav className="flex items-center gap-6" aria-label="Your items">
+        <nav className="flex items-center gap-6" aria-label="Items">
           <TabButton active={tab === 'listings'} onClick={() => onTab('listings')}>
             Items{listings.length > 0 ? ` (${listings.length})` : ''}
           </TabButton>
@@ -274,7 +274,7 @@ export function VendorPortalView({ view = 'items', tab, onTab, listings, offers,
                             disabled={deletingId === l.id}
                             className={cn(ui.link, 'press disabled:opacity-50')}
                           >
-                            {deletingId === l.id ? 'Deleting' : 'Delete'}
+                            {deletingId === l.id ? 'Withdrawing' : 'Withdraw'}
                           </button>
                         )}
                       </ItemRow>
@@ -575,7 +575,7 @@ function NeedsYou({ rows, offers, statusOf, onDelete, deletingId }: {
                     disabled={deletingId === l.id}
                     className={cn(ui.link, 'press disabled:opacity-50')}
                   >
-                    {deletingId === l.id ? 'Deleting' : 'Delete'}
+                    {deletingId === l.id ? 'Withdrawing' : 'Withdraw'}
                   </button>
                 )}
               </ItemRow>

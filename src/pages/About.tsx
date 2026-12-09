@@ -33,7 +33,7 @@ export function About() {
           <h1 className="text-4xl sm:text-5xl font-black tracking-tighter uppercase">About Us</h1>
         </div>
 
-        <div className="measure-prose flex flex-col gap-12 text-black body-longform [&>p+p]:-mt-8">
+        <div className="flex flex-col gap-12 text-black body-longform [&>p+p]:-mt-8">
           <section className="flex flex-col gap-4">
             <h2 className="text-xl font-black uppercase tracking-tight text-black">What we handle</h2>
             <WhatWeHandle />
@@ -105,7 +105,7 @@ function WhatWeHandle() {
   const still = useReducedMotion();
 
   return (
-    <ol className="not-prose flex flex-col border-t border-black/10">
+    <ol className="flex flex-col border-t border-black/10">
       {HANDLES.map(({ icon: Icon, title, body, to }, i) => (
         <motion.li
           key={title}

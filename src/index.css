@@ -118,28 +118,6 @@
     max-width: 40rem; /* 640px */
   }
 
-  /* BrandKit "Measure (line length)": long-form prose caps at 62ch. The
-     shells above set the width of a CONTAINER; this sets the width of a LINE,
-     which is a different question and was never answered. Uncapped, the
-     policy pages ran 112 to 149 characters, and BrandKit calls 90 "past the
-     point where the eye reliably finds the next line".
-
-     Put it on the prose column. It reaches the running text at any depth and
-     leaves the column, its panels, its grids and its headings at full width,
-     which is the rule as BrandKit states it: "Headings, tables and media keep
-     the container width - this applies to running prose only."
-
-     A list that is layout rather than prose - a step flow, a row of cards -
-     opts out with .not-prose, the marker this codebase was already putting on
-     its hairline grids to mean exactly that.
-
-     This is also why the whole family moved at once. One page at 62ch beside
-     a sibling at 141 characters is the mismatch .measure warns about below,
-     just one level up. */
-  .measure-prose :is(p, ul, ol, dd):not(.not-prose, .not-prose *) {
-    max-width: 62ch;
-  }
-
   /* A readable line for a short intro or a note: about 72 characters at body
      size, derived from a measured 6.8px average glyph in Inter.
 

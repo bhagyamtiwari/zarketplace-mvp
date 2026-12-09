@@ -37,7 +37,7 @@ export function Condition() {
             tight enough that all four fit on the first screen. The two notes
             that used to bracket them are one panel underneath: they qualify
             the scale, they do not introduce it. */}
-        <ol className="measure-prose flex flex-col gap-2 sm:gap-4">
+        <ol className="flex flex-col gap-2 sm:gap-4">
           {CONDITIONS.map((c) => (
             <li
               key={c.name}
@@ -59,7 +59,7 @@ export function Condition() {
           ))}
         </ol>
 
-        <section className="measure-prose w-full p-6 sm:p-10 bg-black text-white flex flex-col gap-4">
+        <section className="w-full p-6 sm:p-10 bg-black text-white flex flex-col gap-4">
           <h3 className="text-sm font-black uppercase tracking-widest">Please note</h3>
           <p className="body-longform">
             Condition is a judgement, and an honest one can still be a close call between two tiers. We check every item against its listing before it ships, and anything that does not match does not go out.

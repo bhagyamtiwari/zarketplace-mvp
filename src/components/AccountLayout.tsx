@@ -6,6 +6,7 @@ import * as React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { useAuth, useFirstName } from '../lib/auth';
+import { formatE164 } from '../lib/phone';
 import { useOpenOffers } from '../lib/openOffers';
 import { ui } from '../lib/ui';
 import { cn } from '../lib/utils';
@@ -14,16 +15,17 @@ import { fadeRise } from '../lib/motion';
 export type AccountTab = 'orders' | 'items' | 'payouts' | 'profile';
 
 const TABS: Array<{ key: AccountTab; to: string; label: string }> = [
-  { key: 'orders', to: '/account/orders', label: 'Your orders' },
-  { key: 'items', to: '/account/items', label: 'Your items' },
-  { key: 'payouts', to: '/account/payouts', label: 'Your payouts' },
+  { key: 'orders', to: '/account/orders', label: 'Orders' },
+  { key: 'items', to: '/account/items', label: 'Items' },
+  { key: 'payouts', to: '/account/payouts', label: 'Payouts' },
   { key: 'profile', to: '/account/profile', label: 'Profile' },
 ];
 
 export function AccountLayout({ tab, children }: { tab: AccountTab; children: React.ReactNode }) {
-  const { user, emailVerified, resendVerification, signOut } = useAuth();
+  const { user, profile, emailVerified, resendVerification, signOut } = useAuth();
   const navigate = useNavigate();
   const firstName = useFirstName();
+  const phone = profile?.phone ? formatE164(profile.phone) : null;
   const offerIds = useOpenOffers();
   const offers = offerIds.length;
   const [notice, setNotice] = React.useState<string | null>(null);
@@ -43,9 +45,18 @@ export function AccountLayout({ tab, children }: { tab: AccountTab; children: Re
         {/* Their name says whose account this is. An account made before
             sign-up asked for a name falls back to the plain heading. */}
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-          <h1 className={ui.pageTitle}>{firstName ? `Hi ${firstName}` : 'Your account'}</h1>
+          {/* The number under the name, because it IS the account: there is
+              no username and no password, and the only way to know which of
+              two numbers you are signed in on was to open Profile. */}
+          <div className="flex flex-col gap-1">
+            <h1 className={ui.pageTitle}>{firstName ? `Hi ${firstName}` : 'Your account'}</h1>
+            {phone && <p className="text-sm font-bold tabular-nums">{phone}</p>}
+          </div>
           {user && (
-            <button type="button" onClick={async () => { await signOut(); navigate('/'); }} className={cn(ui.link, 'press text-sm font-bold')}>
+            /* Leave first, then sign out. Signing out while still standing on
+               a page behind RequireAuth re-rendered it signed out, so the
+               OTP form flashed up for the moment before the navigate landed. */
+            <button type="button" onClick={async () => { navigate('/'); await signOut(); }} className={cn(ui.link, 'press text-sm font-bold')}>
               Sign out
             </button>
           )}

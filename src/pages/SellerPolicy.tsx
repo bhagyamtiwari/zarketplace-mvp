@@ -49,11 +49,13 @@ export function SellerPolicy() {
 
         <ProcessFlow steps={SELLING} />
 
-        {/* .measure-prose: BrandKit's 62ch line. The shell and the left edge
-            do not move, so this page still lines up with every other one;
-            only the line does. The flow above keeps the container width, as
-            BrandKit asks for diagrams. */}
-        <div className="measure-prose flex flex-col gap-12 text-black body-longform">
+        {/* One width for the whole page: the shell. A 62ch cap on the prose
+            was tried here and read as a mistake next to a step flow and a
+            panel that both ran to the edge. BrandKit's Measure rule wants the
+            narrower line and does not account for a page whose other elements
+            are full width; where the two disagree, the page agreeing with
+            itself wins. */}
+        <div className="flex flex-col gap-12 text-black body-longform">
           <section className="flex flex-col gap-4">
             <h2 className={H2}>Our offer</h2>
             {/* MODEL.md §2: the one permitted framing of what the payout
@@ -70,7 +72,7 @@ export function SellerPolicy() {
               <li><strong>It stays with you.</strong> Keep it packed, unworn and as you described it, and do not sell it anywhere else.</li>
               <li><strong>It is on sale for 30 days</strong> from when you accept. If we have not sold it by then, it comes off the site and nothing is owed either way. We may offer to try again at a new amount.</li>
               <li><strong>We check in.</strong> Every couple of weeks we email to ask if you still have it. If two go unanswered, we take it off the site.</li>
-              <li><strong>You can change your mind.</strong> Withdraw it from Your items any time until someone buys it. There is no charge.</li>
+              <li><strong>You can change your mind.</strong> Withdraw it from Items in your account any time until someone buys it. There is no charge.</li>
             </ul>
           </section>
 
@@ -114,21 +116,6 @@ export function SellerPolicy() {
           </section>
         </div>
 
-        {/* This page is where "Sell to us" in the nav lands, and it ended on
-            an email address: a vendor who had just read the whole thing and
-            decided yes had to go back to the bar to find Get an offer.
-            BrandKit's long-form pattern ends on an inverted black panel, so
-            the closing statement and the way in are the same block. */}
-        <section className="measure-prose mt-8 flex w-full flex-col gap-5 bg-black p-6 text-white sm:p-10">
-          <h2 className="text-3xl font-black uppercase tracking-tighter sm:text-4xl">What will we pay?</h2>
-          <p className="body-longform">Tell us about your item. We come back within 24 hours with a fixed amount in rupees. Decline it and you have lost nothing.</p>
-          <Link
-            to="/sell"
-            className="press inline-flex items-center justify-center gap-2 self-start bg-white px-8 py-4 text-[11px] font-black uppercase tracking-[0.2em] text-black transition-colors hover:bg-zinc-200"
-          >
-            Get an offer
-          </Link>
-        </section>
       </motion.div>
     </div>
   );

@@ -296,7 +296,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="shell-form pt-24 sm:pt-32 pb-16 sm:pb-20">
       <Link to="/account/items" className="inline-flex items-center gap-2 text-sm font-medium text-black hover:underline underline-offset-4 mb-10">
-        <ArrowLeft className="h-4 w-4" /> Your items
+        <ArrowLeft className="h-4 w-4" /> Items
       </Link>
       <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
         {children}
@@ -676,7 +676,7 @@ export function AgreementScreen({
             <>Hand it over within <strong>5 days</strong> of the sale.</>,
             'Counterfeits and replicas are refused and not paid for.',
             'If we have not sold it within 30 days, the offer ends and nothing is owed either way.',
-            'You can withdraw it from Your items any time before someone buys it.',
+            'You can withdraw it from Items in your account any time before someone buys it.',
           ]} />
           <p className="text-sm">
             The full terms are on <Link to="/how-it-works" className={cn(ui.link, 'font-bold')}>How selling works</Link>.
@@ -787,7 +787,7 @@ export function Accepted({ item, amount, paidTo, justNow }: {
           ))}
         </ol>
         <p className="border-t border-black/10 pt-6 text-sm leading-relaxed">
-          <span className="font-bold">Changed your mind?</span> Withdraw it from Your items any time before someone buys it.
+          <span className="font-bold">Changed your mind?</span> Withdraw it from Items in your account any time before someone buys it.
         </p>
       </section>
 
