@@ -42,6 +42,7 @@ import { resolvePincode } from '../lib/pincode';
 import { cn, formatCurrency } from '../lib/utils';
 import { CATEGORY_SIZES } from '../lib/sizes';
 
+import { findOverlaps, blockingOverlap } from '../lib/descriptionOverlap';
 const slog = log('sell');
 
 // Standard, pragmatic email regex. Same one the auth modal uses.
@@ -295,6 +296,9 @@ const PHOTO_SLOT_LABELS = PHOTO_SLOTS.map((p) => p.label);
 
 // Highest-priority rule: one listing = one physical item. Checked
 // case-insensitively across title/brand/description.
+// Measured over the live catalogue: 56 of 111 descriptions repeat something a
+// column already holds, and 24 grade the condition differently from the grade
+// we chose. The check lives in src/lib/descriptionOverlap.ts with its tests.
 const BANNED_PHRASES = [
   'available in all sizes', 'all sizes available', 'multiple colours available',
   'multiple colors available', 'dm for other colors', 'dm for other colours',
@@ -666,12 +670,17 @@ export function SellInner({ initialStep = 0 }: { initialStep?: number } = {}) {
           : `${Math.floor(MAX_CM[tooBig.key] / CM_PER_INCH)} in`;
         return `That ${tooBig.label.toLowerCase()} measurement is over ${limit}. Check the number and the unit.`;
       }
-      if (description.trim().length < 20) return 'Add a description: a sentence or two on the brand, material, condition and when to wear it.';
+      if (description.trim().length < 20) return 'Add a description: a sentence or two on the material, the cut and when you would wear it.';
       const banned = findBannedPhrase(`${title} ${brand} ${description}`);
       if (banned) return `Remove "${banned}" - each listing is one item, not a batch or store catalogue.`;
     }
     if (s === 2) {
       if (!condition) return 'Choose a condition.';
+      // Only checkable here: the description is written a step earlier, before
+      // a grade exists to disagree with. A listing that grades itself twice is
+      // what a "not as described" claim is made of, so this one stops a submit.
+      const clash = blockingOverlap({ description, condition, brand });
+      if (clash) return `${clash.message} Go back a step to edit it.`;
       if (hasFlaws === null) return 'Say whether this item has any flaws.';
       if (confirmsAuthentic === null) return 'Say whether this item is confirmed authentic.';
       if (hasFlaws && !flawsDescription.trim()) return 'Describe the flaw, or answer No.';
@@ -1631,6 +1640,12 @@ function DetailsStep(props: {
   } = props;
   const measures = measurementsFor(selectedCategory);
   const guide = MEASURE_GUIDES[selectedCategory] ?? null;
+  // No condition on this step, so nothing here can contradict a grade yet.
+  // Two notes at a time: a wall of them reads as a telling-off.
+  const overlaps = React.useMemo(
+    () => findOverlaps({ description, brand }).slice(0, 2),
+    [description, brand],
+  );
 
   return (
     <div className="flex flex-col gap-12">
@@ -1797,17 +1812,36 @@ function DetailsStep(props: {
 
         {/* Required: it becomes the listing's description, and buyers ask
             about material and season more than anything else a photo leaves
-            out. */}
+            out.
+
+            This used to ask for "the brand, material, condition", and the
+            brand is the field two rows up while the condition is the next
+            step. Asking for them here is why half the catalogue says
+            everything twice and a fifth of it grades the same item two
+            different ways. The ask now names only what no column can hold. */}
         <div className="flex flex-col gap-3">
           <FieldLabel>Description</FieldLabel>
           <p className={ui.help}>
-            Mention the brand, material, condition, when to wear it, and anything a buyer should
-            know. Feel free to use AI to help you write it. The more we know, the closer our offer
-            lands.
+            The brand, size, measurements and condition each have their own field, and the
+            page gives each one its own row. Use this for what those cannot hold: the material,
+            the cut, how it wears, where you got it, when you reach for it. Feel free to use AI
+            to help you write it. The more we know, the closer our offer lands.
           </p>
           <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={5}
-            placeholder="e.g. Heavyweight cotton hoodie, fits true to size. Made for winter layering. Light fading on the cuffs."
+            placeholder="e.g. Heavy loopback cotton, cut boxy through the body. Bought in Tokyo in 2019 and worn through two winters. The one you reach for in October."
             className="w-full border border-black/20 p-4 text-sm focus:border-black focus:outline-none resize-none transition-colors placeholder:text-black/35" />
+          {/* Live, specific and never in the way: each note quotes the words it
+              found and says what to do. None of these stops a submit. The one
+              that does, a description grading the item differently from the
+              grade chosen, can only be checked on the step that holds the
+              grade. */}
+          {overlaps.length > 0 && (
+            <ul className="flex flex-col gap-2 border-l-2 border-black/15 pl-4">
+              {overlaps.map((o) => (
+                <li key={o.kind} className="text-sm leading-relaxed text-black/60">{o.message}</li>
+              ))}
+            </ul>
+          )}
         </div>
       </div>
 

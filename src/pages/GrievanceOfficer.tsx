@@ -37,7 +37,7 @@ export function GrievanceOfficer() {
               than on a line of its own. */}
           <dl className="not-prose grid grid-cols-1 gap-px overflow-hidden border border-black bg-black sm:grid-cols-2">
             {[
-              { term: 'Grievance Officer', value: 'Bhagyam Tiwari, Director' },
+              { term: 'Grievance Officer', value: 'Bhagyam Tiwari' },
               { term: 'Company', value: LEGAL_NAME },
               {
                 term: 'Email',

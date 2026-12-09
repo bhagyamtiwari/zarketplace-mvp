@@ -18,6 +18,7 @@ import { CONDITIONS } from '../../lib/condition';
 import { CATEGORY_SIZES } from '../../lib/sizes';
 import { itemPath } from '../../lib/pageMeta';
 
+import { findOverlaps } from '../../lib/descriptionOverlap';
 const LABEL = 'text-[11px] font-black uppercase tracking-widest';
 const INPUT = 'w-full border border-black/20 px-3 py-2.5 text-sm focus:border-black focus:outline-none';
 const CATEGORIES = ['Tops', 'Bottoms', 'Outerwear', 'Shoes', 'Accessories'];
@@ -49,6 +50,12 @@ const EMPTY = {
 export function OwnStock() {
   const { user } = useAuth();
   const [f, setF] = React.useState(EMPTY);
+
+  // What this description says that the fields above it already say.
+  const overlaps = React.useMemo(
+    () => findOverlaps({ description: f.description, brand: f.brand, condition: f.condition }).slice(0, 3),
+    [f.description, f.brand, f.condition],
+  );
   const [measures, setMeasures] = React.useState<Record<string, string>>({});
   const [unit, setUnit] = React.useState<'in' | 'cm'>('in');
   const [photos, setPhotos] = React.useState<Photo[]>([]);
@@ -217,7 +224,20 @@ export function OwnStock() {
           </fieldset>
         )}
 
-        <Field label="Description"><textarea value={f.description} onChange={set('description')} rows={4} className={INPUT} /></Field>
+        <Field label="Description">
+          <textarea value={f.description} onChange={set('description')} rows={4} className={INPUT} />
+          {/* A warning, not a block. Twenty-four listings already carry a
+                  contradiction, and an admin fixing a price should not be held
+                  up by prose somebody else wrote. On the Sell form, where the
+                  seller is writing it now, the same clash stops the submit. */}
+          {overlaps.length > 0 && (
+            <ul className="flex flex-col gap-1.5 border-l-2 border-black/15 pl-3 pt-2">
+              {overlaps.map((o) => (
+                <li key={o.kind} className="text-[11px] leading-relaxed text-black/60">{o.message}</li>
+              ))}
+            </ul>
+          )}
+        </Field>
         <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
           <label className="flex items-center gap-2"><input type="checkbox" checked={f.authenticity_confirmed} onChange={set('authenticity_confirmed')} className="accent-black" /> Checked authentic</label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={f.original_tags_attached} onChange={set('original_tags_attached')} className="accent-black" /> Original tags attached</label>

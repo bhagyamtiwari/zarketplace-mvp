@@ -16,6 +16,7 @@ import { normalizePhoto, variantUrl } from '../../lib/images';
 import { uploadListingPhoto } from '../../lib/listingPhotos';
 import { usePhotoDrop } from '../../lib/photoDrop';
 import { CONDITIONS } from '../../lib/condition';
+import { findOverlaps } from '../../lib/descriptionOverlap';
 import { CATEGORY_SIZES } from '../../lib/sizes';
 import { writeAudit } from '../../lib/adminAudit';
 import { useAuth } from '../../lib/auth';
@@ -68,6 +69,12 @@ export function ListingEditor({ listing, onCancel, onSaved }: {
   const [condition, setCondition] = React.useState(listing.condition ?? '');
   const [hasFlaws, setHasFlaws] = React.useState(!!listing.has_flaws);
   const [flaws, setFlaws] = React.useState(listing.flaws_description ?? '');
+
+  // What this description says that the columns beside it already say.
+  const overlaps = React.useMemo(
+    () => findOverlaps({ description, brand, condition }).slice(0, 3),
+    [description, brand, condition],
+  );
   const [measures, setMeasures] = React.useState<Record<MeasureKey, string>>(() => ({
     pit_to_pit_cm: numText(listing.pit_to_pit_cm),
     length_cm: numText(listing.length_cm),
@@ -272,6 +279,17 @@ export function ListingEditor({ listing, onCancel, onSaved }: {
         <label className="flex flex-col gap-1.5 sm:col-span-2">
           <span className={LABEL}>Description</span>
           <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={5} className={INPUT} />
+          {/* A warning, not a block. Twenty-four listings already carry a
+                  contradiction, and an admin fixing a price should not be held
+                  up by prose somebody else wrote. On the Sell form, where the
+                  seller is writing it now, the same clash stops the submit. */}
+          {overlaps.length > 0 && (
+            <ul className="flex flex-col gap-1.5 border-l-2 border-black/15 pl-3 pt-1">
+              {overlaps.map((o) => (
+                <li key={o.kind} className="text-[11px] leading-relaxed text-black/60">{o.message}</li>
+              ))}
+            </ul>
+          )}
         </label>
         <label className="flex flex-col gap-1.5">
           <span className={LABEL}>Category</span>
