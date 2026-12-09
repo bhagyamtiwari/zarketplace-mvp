@@ -15,7 +15,8 @@
 
 import * as React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Loader2 } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
+import { Loader2, Check } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import { RequireAuth } from '../components/RequireAuth';
@@ -25,6 +26,7 @@ import { VPA_REGEX } from '../components/UpiVpaInput';
 import { log } from '../lib/log';
 import { usePageMeta, META } from '../lib/pageMeta';
 import { ui } from '../lib/ui';
+import { DUR, EASE } from '../lib/motion';
 import { cn } from '../lib/utils';
 
 const acclog = log('account');
@@ -253,11 +255,32 @@ export function AccountForm({
 
         <div className="flex flex-col gap-4">
           {errorMsg && <p className={ui.error}>{errorMsg}</p>}
+          {/* BrandKit's loading state in full: the spinner and a present-
+              progressive label. The button is full width on a phone and
+              sized by its longer label above that, so neither state changes
+              its box. */}
           <button type="button" onClick={onSave} disabled={saving} className={cn(ui.btnPrimary, 'w-full sm:w-auto sm:self-start')}>
-            {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-            Save changes
+            {saving && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}
+            {saving ? 'Saving changes' : 'Save changes'}
           </button>
-          {saved && <p role="status" className="text-sm font-bold">Saved.</p>}
+          {/* Saving used to end with one word arriving in place, which on a
+              long form is a change nobody is looking at. It arrives with the
+              mark the rest of the site uses for a thing that has happened. */}
+          <AnimatePresence initial={false}>
+            {saved && (
+              <motion.p
+                role="status"
+                initial={{ opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: DUR.micro, ease: EASE }}
+                className="flex items-center gap-2 text-sm font-bold"
+              >
+                <Check aria-hidden className="h-4 w-4" strokeWidth={2.5} />
+                Saved.
+              </motion.p>
+            )}
+          </AnimatePresence>
         </div>
 
         <AccountFooter />
@@ -275,7 +298,7 @@ function AccountFooter() {
       <button
         type="button"
         onClick={async () => { await signOut(); navigate('/'); }}
-        className={cn(ui.link, 'font-bold')}
+        className={cn(ui.link, 'press font-bold')}
       >
         Sign out
       </button>

@@ -26,11 +26,16 @@ export const ui = {
     'focus:border-black focus:bg-white focus:outline-none transition-colors disabled:text-black/50',
   help: 'text-sm leading-relaxed text-black',
   error: 'text-sm font-bold text-red-600',
+  // `press` is part of the token: BrandKit asks that every button physically
+  // respond, and a button that only changes shade is the thing the site was
+  // short of. The figure here is the inline one (1.05/0.95); a call site that
+  // stretches the button across a column adds `press-wide` for the smaller
+  // amount of the same gesture.
   btnPrimary:
-    'inline-flex items-center justify-center gap-2 bg-black px-8 py-4 text-[11px] font-black uppercase tracking-[0.2em] text-white ' +
+    'press inline-flex items-center justify-center gap-2 bg-black px-8 py-4 text-[11px] font-black uppercase tracking-[0.2em] text-white ' +
     'transition-colors hover:bg-zinc-800 disabled:opacity-40 disabled:hover:bg-black',
   btnSecondary:
-    'inline-flex items-center justify-center gap-2 border border-black px-8 py-4 text-[11px] font-black uppercase tracking-[0.2em] text-black ' +
+    'press inline-flex items-center justify-center gap-2 border border-black px-8 py-4 text-[11px] font-black uppercase tracking-[0.2em] text-black ' +
     'transition-colors hover:bg-black hover:text-white disabled:opacity-40',
   link: 'underline underline-offset-4 decoration-black/30 hover:decoration-black',
 } as const;

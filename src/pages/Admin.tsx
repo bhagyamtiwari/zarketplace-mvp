@@ -429,8 +429,9 @@ function Console() {
             onOpenOrder={(id) => setDrawer({ type: 'order', id })}
             onOpenListing={(id) => setDrawer({ type: 'listing', id })} />
           <button onClick={() => void loadAll()}
-            className="text-[11px] font-black uppercase tracking-widest ink-mid hover:text-black">
-            {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Refresh'}
+            className="inline-flex min-w-[6.5rem] items-center justify-center gap-2 text-[11px] font-black uppercase tracking-widest ink-mid hover:text-black">
+            {loading && <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin" />}
+            {loading ? 'Refreshing' : 'Refresh'}
           </button>
         </div>
 
@@ -854,8 +855,9 @@ function PayoutsView({ rows, listings, vendorUpi }: {
               <td className="py-3 px-3 text-right">
                 {p.status !== 'sent' && (
                   <button onClick={() => markPaid(p)} disabled={busy === p.id}
-                    className="border border-black px-3 py-1 text-[11px] font-black uppercase tracking-widest hover:bg-black hover:text-white disabled:opacity-50">
-                    {busy === p.id ? '…' : 'Mark Sent'}
+                    className="inline-flex min-w-[7.5rem] items-center justify-center gap-2 border border-black px-3 py-1 text-[11px] font-black uppercase tracking-widest hover:bg-black hover:text-white disabled:opacity-50">
+                    {busy === p.id && <Loader2 aria-hidden className="h-3 w-3 animate-spin" />}
+                    {busy === p.id ? 'Marking' : 'Mark Sent'}
                   </button>
                 )}
               </td>
@@ -1461,10 +1463,14 @@ function OrderDrawer({ order, payouts, emails, audit, backLabel, onClose, onDone
 
 function ActBtn({ label, onClick, busy, danger, disabled }: { label: string; onClick: () => void; busy: boolean; danger?: boolean; disabled?: boolean }) {
   return (
+    // The label used to be replaced by an ellipsis, so the one thing an
+    // operator needed - which action is running - was the thing that went
+    // away. Spinner beside the label it belongs to, and the label stays.
     <button onClick={onClick} disabled={busy || disabled}
-      className={cn('border px-3 py-2 text-[11px] font-black uppercase tracking-widest transition-colors disabled:opacity-50',
+      className={cn('inline-flex items-center justify-center gap-2 border px-3 py-2 text-[11px] font-black uppercase tracking-widest transition-colors disabled:opacity-50',
         danger ? 'border-red-600 text-red-600 hover:bg-red-600 hover:text-white' : 'border-black hover:bg-black hover:text-white')}>
-      {busy ? '…' : label}
+      {busy && <Loader2 aria-hidden className="h-3 w-3 animate-spin" />}
+      {label}
     </button>
   );
 }

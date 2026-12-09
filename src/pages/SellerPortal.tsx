@@ -33,6 +33,7 @@ import { AccountLayout } from '../components/AccountLayout';
 import { ShareInstagramModal } from '../components/ShareInstagramModal';
 import { log } from '../lib/log';
 import { usePageMeta, META, isDemoTitle } from '../lib/pageMeta';
+import { Loader2 } from 'lucide-react';
 import { ui } from '../lib/ui';
 import {
   getVendorOffers, vendorStatus, withdrawItem, canWithdraw, canDelete, getInboundShipments, pickedUp, cancelSoldItem,
@@ -270,7 +271,7 @@ export function VendorPortalView({ view = 'items', tab, onTab, listings, offers,
                             type="button"
                             onClick={() => onDelete(l)}
                             disabled={deletingId === l.id}
-                            className={cn(ui.link, 'disabled:opacity-50')}
+                            className={cn(ui.link, 'press disabled:opacity-50')}
                           >
                             {deletingId === l.id ? 'Deleting' : 'Delete'}
                           </button>
@@ -500,7 +501,7 @@ function CantSend({ listing, onChanged }: { listing: Listing; onChanged: () => v
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className={cn(ui.link, 'self-start text-sm')}>
+      <button type="button" onClick={() => setOpen(true)} className={cn(ui.link, 'press self-start text-sm')}>
         Can't send it?
       </button>
     );
@@ -531,9 +532,10 @@ function CantSend({ listing, onChanged }: { listing: Listing; onChanged: () => v
       {error && <p role="alert" className={ui.error}>{error}</p>}
       <div className="flex flex-wrap items-center gap-5">
         <button type="submit" disabled={busy || !reason.trim()} className={cn(ui.btnPrimary, 'disabled:opacity-50')}>
+          {busy && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}
           {busy ? 'Cancelling' : 'Cancel this sale'}
         </button>
-        <button type="button" onClick={() => { setOpen(false); setError(null); }} className={cn(ui.link, 'text-sm')}>Keep it</button>
+        <button type="button" onClick={() => { setOpen(false); setError(null); }} className={cn(ui.link, 'press text-sm')}>Keep it</button>
       </div>
     </form>
   );
@@ -570,7 +572,7 @@ function NeedsYou({ rows, offers, statusOf, onDelete, deletingId }: {
                     type="button"
                     onClick={() => onDelete(l)}
                     disabled={deletingId === l.id}
-                    className={cn(ui.link, 'disabled:opacity-50')}
+                    className={cn(ui.link, 'press disabled:opacity-50')}
                   >
                     {deletingId === l.id ? 'Deleting' : 'Delete'}
                   </button>
@@ -695,7 +697,7 @@ function WithYou({ rows, offers, statusOf, onChanged }: {
                   type="button"
                   onClick={() => withdraw(l)}
                   disabled={withdrawingId === l.id}
-                  className={cn(ui.link, 'disabled:opacity-50')}
+                  className={cn(ui.link, 'press disabled:opacity-50')}
                 >
                   {withdrawingId === l.id ? 'Withdrawing' : 'Withdraw this item'}
                 </button>
@@ -900,7 +902,7 @@ function PayoutsView({ listings, offers, statusOf }: {
 
           {t.offerCount > 0 && (
             <button type="button" onClick={() => setFilter('offers')}
-              className="self-start bg-amber-400 px-4 py-2.5 text-sm font-bold text-black hover:bg-amber-300 transition-colors">
+              className="press self-start bg-amber-400 px-4 py-2.5 text-sm font-bold text-black transition-colors hover:bg-amber-300">
               +{formatCurrency(t.offers)} if you accept {t.offerCount === 1 ? 'your waiting offer' : `your ${t.offerCount} waiting offers`}
             </button>
           )}
@@ -1035,7 +1037,7 @@ function ShareTab({ listings }: { listings: Listing[] }) {
                 <img src={variantUrl(l.image_url, 'thumb')} alt="" className="h-full w-full object-cover" />
               </div>
               <span className="min-w-0 flex-1 truncate text-sm font-bold">{l.title}</span>
-              <button type="button" onClick={() => setShareTarget(l)} className={cn(ui.link, 'shrink-0 text-sm font-bold')}>
+              <button type="button" onClick={() => setShareTarget(l)} className={cn(ui.link, 'press shrink-0 text-sm font-bold')}>
                 Make image
               </button>
             </li>

@@ -16,6 +16,7 @@
 
 import React from 'react';
 import { Loader2, AlertTriangle } from 'lucide-react';
+import { Loading } from './Loading';
 import { normalizeState } from '../lib/states';
 import { StateSelect } from './StateSelect';
 import { supabase } from '../lib/supabase';
@@ -38,6 +39,13 @@ function FieldLabel({ children }: { children: React.ReactNode }) {
 
 const inputCls =
   'border-b border-black/10 py-4 text-sm font-bold focus:border-black focus:outline-none transition-all placeholder:text-black/20';
+
+// Every supporting sentence on this form was set at 11-12px uppercase with
+// 0.1em of tracking. BrandKit's accessibility note calls all-caps micro type
+// "a legibility tax" and says to keep such passages short; a full sentence is
+// not short. The section headings above them stay in caps, because a heading
+// of two words is exactly what that register is for.
+const noteCls = 'text-xs font-normal leading-relaxed ink-mid';
 
 export function PayoutDetailsForm({ onSaved, onCancel }: { onSaved: () => void; onCancel?: () => void }) {
   const { user, profile, refreshProfile } = useAuth();
@@ -155,7 +163,9 @@ export function PayoutDetailsForm({ onSaved, onCancel }: { onSaved: () => void; 
   };
 
   if (!ready) {
-    return <Loader2 className="h-4 w-4 animate-spin ink-low" />;
+    // Was a bare spinner with nothing announced and nothing said if it never
+    // finished. Loading says both.
+    return <Loading className="py-10" iconClassName="h-5 w-5" />;
   }
 
   return (
@@ -163,7 +173,7 @@ export function PayoutDetailsForm({ onSaved, onCancel }: { onSaved: () => void; 
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-1">
           <h3 className="text-xs font-black uppercase tracking-[0.3em] ink-mid border-b border-black/5 pb-3">Your details</h3>
-          <p className="text-xs font-bold uppercase tracking-widest ink-mid leading-relaxed">
+          <p className={noteCls}>
             Asked once. Every sale after this one skips straight to shipping.
           </p>
         </div>
@@ -192,7 +202,7 @@ export function PayoutDetailsForm({ onSaved, onCancel }: { onSaved: () => void; 
                 className="flex-1 py-4 text-sm font-bold focus:outline-none placeholder:text-black/20 disabled:text-black/50" />
             </div>
             {igHandle && !igValid && (
-              <p className="text-[11px] font-bold uppercase tracking-widest text-red-600">Letters, numbers, _ or . only - max 30 characters.</p>
+              <p className="text-xs font-bold leading-relaxed text-red-600">Letters, numbers, _ or . only, up to 30 characters.</p>
             )}
           </div>
         </div>
@@ -200,7 +210,7 @@ export function PayoutDetailsForm({ onSaved, onCancel }: { onSaved: () => void; 
         {/* The one irreversible thing here, above both fields it applies to. */}
         <div className="flex items-start gap-3 border border-amber-400 bg-amber-50 p-4">
           <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700 mt-0.5" />
-          <p className="text-[11px] font-bold uppercase tracking-widest text-amber-900 leading-[1.7]">
+          <p className="text-xs font-medium leading-relaxed text-amber-900">
             {locked
               ? 'Instagram and UPI are locked on your account. Contact support to change them.'
               : 'Instagram and UPI lock once you submit this. Check both now.'}
@@ -211,7 +221,7 @@ export function PayoutDetailsForm({ onSaved, onCancel }: { onSaved: () => void; 
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-1">
           <h3 className="text-xs font-black uppercase tracking-[0.3em] ink-mid border-b border-black/5 pb-3">Pickup address</h3>
-          <p className="text-xs font-bold uppercase tracking-widest ink-mid leading-relaxed">Where the courier collects this order.</p>
+          <p className={noteCls}>Where the courier collects this order.</p>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-8">
           <div className="flex flex-col gap-3 sm:col-span-2">
@@ -248,24 +258,27 @@ export function PayoutDetailsForm({ onSaved, onCancel }: { onSaved: () => void; 
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-1">
           <h3 className="text-xs font-black uppercase tracking-[0.3em] ink-mid border-b border-black/5 pb-3">Payout</h3>
-          <p className="text-xs font-bold uppercase tracking-widest ink-mid leading-relaxed">
+          <p className={noteCls}>
             Paid here once the buyer&apos;s 48-hour review window closes. Same ID as GPay, PhonePe or Paytm.
           </p>
         </div>
         <UpiVpaInput value={vpa} onChange={(v, valid) => { setVpa(v); setVpaValid(valid); }} />
       </div>
 
-      {error && <p className="text-xs font-bold uppercase tracking-widest text-red-600">{error}</p>}
+      {error && <p role="alert" className="text-sm font-bold leading-relaxed text-red-600">{error}</p>}
 
       <div className="flex flex-col sm:flex-row gap-3">
         <button type="button" onClick={handleSubmit} disabled={saving}
-          className="inline-flex items-center justify-center gap-3 bg-black px-10 py-4 text-xs font-black uppercase tracking-[0.3em] text-white hover:bg-zinc-800 disabled:opacity-40">
-          {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-          Save and continue
+          className="press inline-flex items-center justify-center gap-3 bg-black px-10 py-4 text-xs font-black uppercase tracking-[0.3em] text-white transition-colors hover:bg-zinc-800 disabled:opacity-40">
+          {saving && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}
+          {saving ? 'Saving' : 'Save and continue'}
         </button>
         {onCancel && (
+          /* ink-low is for disabled and decorative only, by index.css's own
+             mapping, and this is neither: it is the other half of the choice
+             the primary button offers. ink-mid, which is readable. */
           <button type="button" onClick={onCancel}
-            className="px-6 py-4 text-xs font-black uppercase tracking-[0.3em] ink-low hover:text-black">
+            className="press px-6 py-4 text-xs font-black uppercase tracking-[0.3em] ink-mid transition-colors hover:text-black">
             Later
           </button>
         )}

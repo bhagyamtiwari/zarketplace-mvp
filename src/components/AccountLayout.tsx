@@ -4,10 +4,12 @@
 // tabs are the only navigation between them.
 import * as React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { motion } from 'motion/react';
 import { useAuth, useFirstName } from '../lib/auth';
 import { useOpenOffers } from '../lib/openOffers';
 import { ui } from '../lib/ui';
 import { cn } from '../lib/utils';
+import { fadeRise } from '../lib/motion';
 
 export type AccountTab = 'orders' | 'items' | 'payouts' | 'profile';
 
@@ -27,14 +29,23 @@ export function AccountLayout({ tab, children }: { tab: AccountTab; children: Re
   const [notice, setNotice] = React.useState<string | null>(null);
 
   return (
-    <div className="shell-wide pt-24 sm:pt-32 pb-16 sm:pb-20 flex flex-col gap-10">
+    /* The account's shell arrives, so moving into it from the header is not
+       four screens appearing between frames. The tabs below navigate between
+       three pages that each mount this again, and the fade-rise is the only
+       thing marking that. */
+    <motion.div
+      initial={fadeRise.initial}
+      animate={fadeRise.animate}
+      transition={fadeRise.transition}
+      className="shell-wide pt-24 sm:pt-32 pb-16 sm:pb-20 flex flex-col gap-10"
+    >
       <div className="flex flex-col gap-6">
         {/* Their name says whose account this is. An account made before
             sign-up asked for a name falls back to the plain heading. */}
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <h1 className={ui.pageTitle}>{firstName ? `Hi ${firstName}` : 'Your account'}</h1>
           {user && (
-            <button type="button" onClick={async () => { await signOut(); navigate('/'); }} className={cn(ui.link, 'text-sm font-bold')}>
+            <button type="button" onClick={async () => { await signOut(); navigate('/'); }} className={cn(ui.link, 'press text-sm font-bold')}>
               Sign out
             </button>
           )}
@@ -49,7 +60,7 @@ export function AccountLayout({ tab, children }: { tab: AccountTab; children: Re
             >
               Send the link again
             </button>
-            {notice && <span className="ml-2">{notice}</span>}
+            {notice && <span role="status" className="ml-2 font-bold">{notice}</span>}
           </p>
         )}
         {/* A new offer is said in words on every part of the account, not
@@ -91,6 +102,6 @@ export function AccountLayout({ tab, children }: { tab: AccountTab; children: Re
         </nav>
       </div>
       {children}
-    </div>
+    </motion.div>
   );
 }

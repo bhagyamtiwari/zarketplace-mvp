@@ -6,8 +6,8 @@ import { Listing } from '../types';
 import { formatCurrency, cn } from '../lib/utils';
 import { variantUrl } from '../lib/images';
 import { ProductGallery } from '../components/ProductGallery';
-import { motion } from 'motion/react';
-import { ArrowLeft, Zap, Heart, ShieldCheck } from 'lucide-react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import { ArrowLeft, Zap, Heart, ShieldCheck, Check } from 'lucide-react';
 import { log } from '../lib/log';
 import { useCart } from '../lib/cart';
 import { useAuth } from '../lib/auth';
@@ -20,6 +20,7 @@ import { conditionByName } from '../lib/condition';
 import { usePageMeta, itemName, itemMetaTitle, itemMetaDescription, isDemoTitle, itemPath, skuFromItemParam } from '../lib/pageMeta';
 import { toggleFavorite, useFavorites } from '../lib/favorites';
 import { Loading, LoadError } from '../components/Loading';
+import { DUR, EASE, fadeRise } from '../lib/motion';
 
 const plog = log('product');
 
@@ -100,6 +101,10 @@ export function ProductPage() {
   const [unit, setUnit] = React.useState<Unit>('in');
   const [showGuide, setShowGuide] = React.useState(false);
   const favorites = useFavorites();
+  const reduced = useReducedMotion();
+  // Presses on this page's heart, so the mark animates when someone makes
+  // it and not when the page simply arrives already carrying it.
+  const [heartPresses, setHeartPresses] = React.useState(0);
   const [stickyBarVisible, setStickyBarVisible] = React.useState(true);
   const stickyStopRef = React.useRef<HTMLDivElement>(null);
 
@@ -285,7 +290,7 @@ export function ProductPage() {
     return (
       <div className="mx-auto max-w-7xl px-4 pt-24 sm:pt-32 pb-16 sm:pb-20 text-center">
         <h1 className="text-2xl font-black uppercase tracking-tighter">Listing not found</h1>
-        <button onClick={() => navigate('/browse')} className="mt-8 text-xs font-bold uppercase tracking-widest underline">
+        <button onClick={() => navigate('/browse')} className="press mt-8 text-xs font-bold uppercase tracking-widest underline">
           Back to browsing
         </button>
       </div>
@@ -393,8 +398,14 @@ export function ProductPage() {
             facts as a short list; then the buttons; then the detail. Four
             type styles and no icons: a small tracked label for the brand, bold
             for what matters, regular for everything else, and the buttons. */}
-        <div
+        {/* BrandKit's fade-rise, on the type column only. The photographs
+            stay where they are: the first of them is this page's largest
+            paint, and animating it is how an arrival turns into a wait. */}
+        <motion.div
           ref={infoRef}
+          initial={fadeRise.initial}
+          animate={fadeRise.animate}
+          transition={fadeRise.transition}
           className="lg:col-span-7 lg:max-w-[38rem] lg:sticky lg:self-start flex flex-col"
           style={{ top: infoTop }}
         >
@@ -422,12 +433,23 @@ export function ProductPage() {
             {!listing.is_sold && (
               <button
                 type="button"
-                onClick={() => toggleFavorite(listing)}
+                onClick={() => { setHeartPresses((n) => n + 1); toggleFavorite(listing); }}
                 aria-pressed={favorites.has(listing.id)}
                 aria-label={favorites.has(listing.id) ? 'Remove from favorites' : 'Add to favorites'}
                 className="-mr-3 -mt-2 flex h-11 w-11 shrink-0 items-center justify-center"
               >
-                <Heart className={cn('h-5 w-5', favorites.has(listing.id) && 'fill-black')} strokeWidth={1.75} />
+                {/* The same settle as on a card, for the same reason: the
+                    mark was being made between two frames. See the note in
+                    ListingCard. */}
+                <motion.span
+                  key={heartPresses}
+                  initial={reduced || heartPresses === 0 ? false : { scale: favorites.has(listing.id) ? 0.82 : 1.12 }}
+                  animate={{ scale: 1 }}
+                  transition={{ duration: DUR.micro, ease: EASE }}
+                  className="flex items-center justify-center"
+                >
+                  <Heart className={cn('h-5 w-5', favorites.has(listing.id) && 'fill-black')} strokeWidth={1.75} />
+                </motion.span>
               </button>
             )}
           </div>
@@ -628,7 +650,7 @@ export function ProductPage() {
                 <button
                   type="button"
                   onClick={handleBuyNow}
-                  className="w-full bg-black py-5 text-center text-xs font-black uppercase tracking-[0.3em] text-white transition-colors hover:bg-zinc-800"
+                  className="press-wide w-full bg-black py-5 text-center text-xs font-black uppercase tracking-[0.3em] text-white transition-colors hover:bg-zinc-800"
                 >
                   Buy it now
                 </button>
@@ -643,11 +665,30 @@ export function ProductPage() {
                     await add(listing);
                     setCartMsg('Added to cart');
                   }}
-                  className="w-full border border-black py-5 text-center text-xs font-black uppercase tracking-[0.3em] text-black transition-colors hover:bg-black hover:text-white"
+                  className="press-wide w-full border border-black py-5 text-center text-xs font-black uppercase tracking-[0.3em] text-black transition-colors hover:bg-black hover:text-white"
                 >
                   {has(listing.id) ? 'In cart, view cart' : 'Add to cart'}
                 </button>
-                {cartMsg && <p className="text-sm font-bold">{cartMsg}</p>}
+                {/* Putting something in the cart changed one line of the page
+                    and changed it between two frames. It arrives now, and it
+                    is announced: role="status" so the confirmation reaches a
+                    screen reader too, which is the same silence in another
+                    form. */}
+                <AnimatePresence initial={false}>
+                  {cartMsg && (
+                    <motion.p
+                      role="status"
+                      initial={{ opacity: 0, y: -6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: DUR.micro, ease: EASE }}
+                      className="flex items-center gap-2 text-sm font-bold"
+                    >
+                      <Check aria-hidden className="h-4 w-4" strokeWidth={2.5} />
+                      {cartMsg}
+                    </motion.p>
+                  )}
+                </AnimatePresence>
               </>
             )}
           </div>
@@ -717,13 +758,13 @@ export function ProductPage() {
               <button
                 type="button"
                 onClick={() => setShareOpen(true)}
-                className="self-start border border-black px-6 py-3 text-[11px] font-black uppercase tracking-[0.3em] hover:bg-black hover:text-white transition-colors"
+                className="press self-start border border-black px-6 py-3 text-[11px] font-black uppercase tracking-[0.3em] transition-colors hover:bg-black hover:text-white"
               >
                 Generate Instagram image
               </button>
             </div>
           )}
-        </div>
+        </motion.div>
       </div>
 
       {youMayLike.length > 0 && (
@@ -753,7 +794,7 @@ export function ProductPage() {
           <button
             type="button"
             onClick={handleBuyNow}
-            className="shrink-0 bg-black text-white px-8 py-4 text-[11px] font-black uppercase tracking-[0.2em] active:scale-[0.98] transition-transform"
+            className="press-wide shrink-0 bg-black px-8 py-4 text-[11px] font-black uppercase tracking-[0.2em] text-white"
           >
             Buy Now
           </button>

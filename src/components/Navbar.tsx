@@ -117,7 +117,7 @@ export function Navbar() {
 
               <Link
                 to="/sell"
-                className={cn(NAV, 'bg-black px-6 py-3.5 text-white transition-colors hover:bg-zinc-800')}
+                className={cn(NAV, 'press bg-black px-6 py-3.5 text-white transition-colors hover:bg-zinc-800')}
               >
                 Get an offer
               </Link>
@@ -186,11 +186,11 @@ export function Navbar() {
                   footer; repeating them here made the menu a second footer. */}
               <div className="flex-1 overflow-y-auto px-6 py-8 flex flex-col gap-10">
                 <nav className="flex flex-col gap-1" aria-label="Main">
-                  <MainLink to="/browse" onClick={closeMenu}>Shop</MainLink>
-                  <MainLink to="/sell" onClick={closeMenu}>Get an offer</MainLink>
-                  <MainLink to="/how-it-works" onClick={closeMenu}>Sell to us</MainLink>
-                  <MainLink to="/browse?q=saved" onClick={closeMenu}>{favorites.size > 0 ? `Favorites (${favorites.size})` : 'Favorites'}</MainLink>
-                  {(user || cartCount > 0) && <MainLink to="/cart" onClick={closeMenu}>{cartLabel}</MainLink>}
+                  <MainLink to="/browse" onClick={closeMenu} open={isMenuOpen} i={0}>Shop</MainLink>
+                  <MainLink to="/sell" onClick={closeMenu} open={isMenuOpen} i={1}>Get an offer</MainLink>
+                  <MainLink to="/how-it-works" onClick={closeMenu} open={isMenuOpen} i={2}>Sell to us</MainLink>
+                  <MainLink to="/browse?q=saved" onClick={closeMenu} open={isMenuOpen} i={3}>{favorites.size > 0 ? `Favorites (${favorites.size})` : 'Favorites'}</MainLink>
+                  {(user || cartCount > 0) && <MainLink to="/cart" onClick={closeMenu} open={isMenuOpen} i={4}>{cartLabel}</MainLink>}
                 </nav>
 
                 <div className="flex flex-col gap-1 border-t border-black/10 pt-6">
@@ -211,7 +211,7 @@ export function Navbar() {
                       <SubLink to="/contact" onClick={closeMenu}>Contact us</SubLink>
                       <button
                         onClick={async () => { await signOut(); closeMenu(); navigate('/'); }}
-                        className="self-start py-2.5 text-[15px]"
+                        className="press self-start py-2.5 text-[15px]"
                       >
                         Sign out
                       </button>
@@ -220,7 +220,7 @@ export function Navbar() {
                     <>
                       <button
                         onClick={() => { setShowAuth(true); closeMenu(); }}
-                        className="self-start py-2.5 text-[15px] font-bold"
+                        className="press self-start py-2.5 text-[15px] font-bold"
                       >
                         Sign in
                       </button>
@@ -276,9 +276,28 @@ function NavLink({ to, active, className, children }: { to: string; active?: boo
   );
 }
 
-function MainLink({ to, onClick, children }: { to: string; onClick: () => void; children: React.ReactNode }) {
+// BrandKit's fade-rise, one sibling after another, written in CSS so the
+// header stays free of the animation library. Closed it snaps back with no
+// delay, so reopening always starts from the same place rather than from
+// wherever a half-finished exit left things.
+function MainLink({ to, onClick, open, i, children }: {
+  to: string; onClick: () => void; open: boolean; i: number; children: React.ReactNode;
+}) {
   return (
-    <Link to={to} onClick={onClick} className="py-2 text-2xl font-black uppercase tracking-tighter hover:text-black/60 transition-colors">
+    <Link
+      to={to}
+      onClick={onClick}
+      style={{ transitionDelay: open ? `${80 + i * 45}ms` : '0ms' }}
+      className={cn(
+        'py-2 text-2xl font-black uppercase tracking-tighter transition-colors hover:text-black/60',
+        'transition-[color,opacity,transform] duration-[320ms] ease-[cubic-bezier(0.16,1,0.3,1)]',
+        // With motion off the stagger goes: every link is simply there, at
+        // once, which is what reduced motion asks for. The inline delay stays
+        // but costs nothing without a transition to delay.
+        'motion-reduce:transition-none motion-reduce:!translate-y-0 motion-reduce:!opacity-100',
+        open ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0',
+      )}
+    >
       {children}
     </Link>
   );
@@ -356,8 +375,16 @@ function AccountMenu({ offerIds, email, onSignOut }: { offerIds: string[]; email
         <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', open && 'rotate-180')} />
         {offers > 0 && <span aria-hidden className="absolute -right-2.5 top-[1.45rem] h-2 w-2 rounded-full bg-amber-400" />}
       </button>
-      {open && (
-        <div role="menu" className="absolute right-0 top-full z-50 -mt-2 w-72 border border-black bg-white shadow-[6px_6px_0_0_rgba(0,0,0,1)]">
+      <div
+        role="menu"
+        inert={!open}
+        aria-hidden={!open}
+        className={cn(
+          'absolute right-0 top-full z-50 -mt-2 w-72 origin-top-right border border-black bg-white shadow-[6px_6px_0_0_rgba(0,0,0,1)]',
+          'transition-[opacity,transform,visibility] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none',
+          open ? 'visible scale-100 opacity-100' : 'invisible scale-95 opacity-0',
+        )}
+      >
           {offers > 0 && (
             <Link role="menuitem" to={offerHref(offerIds)}
               className="flex items-start gap-3 border-b border-black bg-amber-100 px-5 py-4 hover:bg-amber-200 transition-colors">
@@ -371,7 +398,7 @@ function AccountMenu({ offerIds, email, onSignOut }: { offerIds: string[]; email
           <div className="flex flex-col py-2">
             {ACCOUNT_LINKS.map((l) => (
               <Link key={l.to} role="menuitem" to={l.to}
-                className={cn('flex items-center justify-between px-5 py-2.5 text-sm hover:bg-zinc-100', pathname === l.to && 'font-bold')}>
+                className={cn('flex items-center justify-between px-5 py-3 text-sm hover:bg-zinc-100', pathname === l.to && 'font-bold')}>
                 {l.label}
                 {l.to === '/account/items' && offers > 0 && (
                   <span className="min-w-5 rounded-full bg-amber-400 px-1.5 text-center text-[11px] font-black">{offers}</span>
@@ -379,14 +406,13 @@ function AccountMenu({ offerIds, email, onSignOut }: { offerIds: string[]; email
               </Link>
             ))}
           </div>
-          <div className="flex flex-col gap-1 border-t border-black/10 px-5 py-3">
+          <div className="flex flex-col gap-1.5 border-t border-black/10 px-5 py-4">
             {email && <span className="truncate text-xs">Signed in as {email}</span>}
-            <button type="button" role="menuitem" onClick={onSignOut} className="self-start py-1 text-sm font-bold underline underline-offset-4">
+            <button type="button" role="menuitem" onClick={onSignOut} className="press self-start py-1 text-sm font-bold underline underline-offset-4">
               Sign out
             </button>
           </div>
-        </div>
-      )}
+      </div>
     </div>
   );
 }
