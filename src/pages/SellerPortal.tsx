@@ -41,6 +41,7 @@ import {
 } from '../lib/acquisition';
 import { Loading } from '../components/Loading';
 
+import { ErrorText } from '../components/ErrorText';
 const splog = log('seller');
 
 export type PortalTab = 'listings' | 'tools';
@@ -224,7 +225,7 @@ export function VendorPortalView({ view = 'items', tab, onTab, listings, offers,
   if (view === 'payouts') {
     return (
       <AccountLayout tab="payouts">
-        {error && <p className={ui.error}>{error}</p>}
+        {error && <ErrorText>{error}</ErrorText>}
         {loading ? <Loading className="h-64" /> : <PayoutsView listings={listings} offers={offers} statusOf={statusOf} />}
       </AccountLayout>
     );
@@ -245,7 +246,7 @@ export function VendorPortalView({ view = 'items', tab, onTab, listings, offers,
           <Link to="/sell" className={cn(ui.btnPrimary, 'shrink-0')}>Sell another item</Link>
         </div>
 
-        {error && <p className={ui.error}>{error}</p>}
+        {error && <ErrorText>{error}</ErrorText>}
 
         {loading ? (
           <Loading className="h-64" />

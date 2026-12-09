@@ -44,7 +44,8 @@ import { CATEGORY_SIZES } from '../lib/sizes';
 
 import { findOverlaps, blockingOverlap } from '../lib/descriptionOverlap';
 import { ConditionBars } from '../components/ConditionBars';
-const slog = log('sell');
+
+import { ErrorText } from '../components/ErrorText';const slog = log('sell');
 
 // Standard, pragmatic email regex. Same one the auth modal uses.
 const EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
@@ -1065,7 +1066,7 @@ export function SellInner({ initialStep = 0 }: { initialStep?: number } = {}) {
         )}
 
         {stepError && (
-          <p className={cn(ui.error, 'mt-6')}>{stepError}</p>
+          <ErrorText className="mt-6">{stepError}</ErrorText>
         )}
 
         {uploadProgress && (

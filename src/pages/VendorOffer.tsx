@@ -36,6 +36,7 @@ import {
   AGREEMENT_CLAUSES, type VendorOffer, type AcceptanceDetails,
 } from '../lib/acquisition';
 
+import { ErrorText } from '../components/ErrorText';
 const CONTACT_EMAIL = 'contact@zarketplace.com';
 const WHATSAPP_URL = 'https://wa.me/918505927538';
 
@@ -1011,7 +1012,7 @@ function ImprovePanel({ listingId, submitting, onResubmit }: {
       </div>
 
       {saveError && (
-        <p className={ui.error}>{saveError}</p>
+        <ErrorText>{saveError}</ErrorText>
       )}
 
       <div className="flex flex-col sm:flex-row gap-4">

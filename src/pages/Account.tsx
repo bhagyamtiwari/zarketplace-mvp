@@ -29,6 +29,7 @@ import { ui } from '../lib/ui';
 import { DUR, EASE } from '../lib/motion';
 import { cn } from '../lib/utils';
 
+import { ErrorText } from '../components/ErrorText';
 const acclog = log('account');
 
 // Five letters, four digits, one letter: the format every PAN takes.
@@ -242,7 +243,7 @@ export function AccountForm({
               <p className={ui.help}>
                 This is where your payouts go, so it is typed twice and the second field will not take a paste.
               </p>
-              {!upiValid && <p className={ui.error}>Both UPI fields need to match, or leave both empty.</p>}
+              {!upiValid && <ErrorText urgency="polite">Both UPI fields need to match, or leave both empty.</ErrorText>}
             </div>
           )}
           {showPan && (
@@ -260,13 +261,13 @@ export function AccountForm({
                 className={cn(ui.input, 'tracking-wider')}
               />
               <p className={ui.help}>We may ask for your PAN before a payout, which is a standard requirement on payments of this kind.</p>
-              {pan && !panValid && <p className={ui.error}>A PAN is five letters, four numbers and one letter.</p>}
+              {pan && !panValid && <ErrorText urgency="polite">A PAN is five letters, four numbers and one letter.</ErrorText>}
             </div>
           )}
         </section>
 
         <div className="flex flex-col gap-4">
-          {errorMsg && <p className={ui.error}>{errorMsg}</p>}
+          {errorMsg && <ErrorText>{errorMsg}</ErrorText>}
           {/* BrandKit's loading state in full: the spinner and a present-
               progressive label. The button is full width on a phone and
               sized by its longer label above that, so neither state changes

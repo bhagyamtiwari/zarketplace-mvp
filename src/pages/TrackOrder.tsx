@@ -33,6 +33,7 @@ import { ui } from '../lib/ui';
 import { Loading } from '../components/Loading';
 import { DUR, EASE } from '../lib/motion';
 
+import { ErrorText } from '../components/ErrorText';
 const tlog = log('track');
 
 export function TrackOrder() {
@@ -92,7 +93,7 @@ export function OrdersView({ orders, loading, error }: { orders: Order[]; loadin
         {loading ? (
           <Loading className="h-64" />
         ) : error ? (
-          <p className={ui.error}>{error}</p>
+          <ErrorText>{error}</ErrorText>
         ) : orders.length === 0 ? (
           <div className="flex flex-col items-start gap-6">
             <p className={ui.help}>No orders yet. When you buy something, it shows up here with its tracking.</p>
