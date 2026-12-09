@@ -532,11 +532,18 @@ export function Marketplace() {
   // the phone's sheet, so the two can never offer different filters.
   const filterPanel = (
     <div className="flex flex-col">
-      {/* Category is a row of tabs over the grid as well. It is the first
-          thing anyone narrows by, and someone who has come to this column to
-          narrow should not have to go back up to the tabs to do the most
-          obvious part of it. The two drive the same parameter, so whichever
-          you use the other shows it. */}
+      {/* Price first. It is the one filter nearly everyone sets, it is the
+          only one that is a budget rather than a taste, and on a resale
+          catalogue where every item is one of one it cuts the shelf down
+          faster than anything else. Category follows because it is also a
+          row of tabs over the grid, so someone who has come to this column
+          has usually narrowed by it already. */}
+      <PanelSection title="Price" count={minPrice !== null || maxPrice !== null ? 1 : 0} defaultOpen>
+        <PriceFilter min={minPrice} max={maxPrice} onApply={setPrice} />
+      </PanelSection>
+
+      {/* Category drives the same parameter as the tabs over the grid, so
+          whichever you use, the other shows it. */}
       <PanelSection title="Category" count={category ? 1 : 0} defaultOpen>
         {/* One at a time, so these are drawn as radios. "All categories"
             carries no count: it is the absence of this filter, not a bucket
@@ -577,10 +584,6 @@ export function Marketplace() {
           <input type="checkbox" checked={quick === 'saved'} onChange={() => toggleParam('q', 'saved')} className="h-4 w-4 accent-black" />
         </label>
       )}
-
-      <PanelSection title="Price" count={minPrice !== null || maxPrice !== null ? 1 : 0} defaultOpen>
-        <PriceFilter min={minPrice} max={maxPrice} onApply={setPrice} />
-      </PanelSection>
 
       <PanelSection title="Gender" count={gender ? 1 : 0} fixed>
         {GENDERS.map((g) => (
