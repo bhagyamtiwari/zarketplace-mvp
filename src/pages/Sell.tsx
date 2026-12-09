@@ -1262,14 +1262,17 @@ function WhatWeBuy() {
 //
 // The -w entries are the women's set, not shot yet. They are listed now so
 // that dropping the files in is the whole job.
+// Sentences, not labels, and short enough to sit on one line under a third
+// of the column. They were fragments ("Flat, daylight, whole item in frame")
+// that wrapped to two lines and read as a spec rather than an instruction.
 const PHOTO_EXAMPLES: Array<{ src: string; caption: string; good: boolean }> = [
-  { src: '/seller-photos/photo-good.jpg', caption: 'Flat, daylight, whole item in frame', good: true },
-  { src: '/seller-photos/photo-good-w.jpg', caption: 'Flat, daylight, whole item in frame', good: true },
-  { src: '/seller-photos/photo-bad-clutter.jpg', caption: 'Crumpled on a bed, dim yellow light', good: false },
-  { src: '/seller-photos/photo-bad-clutter-w.jpg', caption: 'Clutter in the frame', good: false },
-  { src: '/seller-photos/photo-bad-selfie.jpg', caption: 'Mirror selfie, feet in the frame', good: false },
-  { src: '/seller-photos/photo-bad-selfie-w.jpg', caption: 'Mirror selfie, feet in the frame', good: false },
-  { src: '/seller-photos/photo-bad-hanger.jpg', caption: 'Hanging twisted on a door', good: false },
+  { src: '/seller-photos/photo-good.jpg', caption: 'Lay it flat in daylight.', good: true },
+  { src: '/seller-photos/photo-good-w.jpg', caption: 'Show the whole item.', good: true },
+  { src: '/seller-photos/photo-bad-clutter.jpg', caption: 'Not crumpled in dim light.', good: false },
+  { src: '/seller-photos/photo-bad-clutter-w.jpg', caption: 'Not with clutter in frame.', good: false },
+  { src: '/seller-photos/photo-bad-selfie.jpg', caption: 'Not a mirror selfie.', good: false },
+  { src: '/seller-photos/photo-bad-selfie-w.jpg', caption: 'Not with feet in shot.', good: false },
+  { src: '/seller-photos/photo-bad-hanger.jpg', caption: 'Not twisted on a hanger.', good: false },
 ];
 
 // "We will ask again", not "we will reject you". MODEL.md section 9 rejects
@@ -1307,8 +1310,17 @@ function PhotoExamples() {
                 >
                   {ex.good ? 'Yes' : 'No'}
                 </span>
+                <span
+                  aria-hidden
+                  className="absolute top-2 right-2 flex h-6 w-6 items-center justify-center rounded-full text-white"
+                  style={{ backgroundColor: ex.good ? '#00875A' : '#C62828' }}
+                >
+                  {ex.good
+                    ? <Check className="h-3.5 w-3.5" strokeWidth={3.5} />
+                    : <X className="h-3.5 w-3.5" strokeWidth={3.5} />}
+                </span>
               </div>
-              <figcaption className="text-xs leading-snug">{ex.caption}</figcaption>
+              <figcaption className="text-xs leading-snug text-center">{ex.caption}</figcaption>
             </figure>
           ))}
         </div>
@@ -1479,6 +1491,8 @@ function PhotosStep({ photos, onAdd, onDropFiles, onRemove, onUseOriginal, onMov
   note: string | null;
 }) {
   const imagePreviews = photos.map((p) => p.preview);
+  // Already has photos: they have been here before, so do not gate them again.
+  const [understood, setUnderstood] = React.useState(photos.length > 0);
   const reorder = usePhotoReorder(photos.length, onMove);
   const slotCount = Math.max(PHOTO_SLOT_LABELS.length, imagePreviews.length + 1);
   const slots = Array.from({ length: Math.min(slotCount, MAX_IMAGES) }, (_, i) => i);
@@ -1514,6 +1528,27 @@ function PhotosStep({ photos, onAdd, onDropFiles, onRemove, onUseOriginal, onMov
 
       <PhotoExamples />
 
+      {/* A gate, not a tick box buried in a form. The examples above are the
+          whole quality control on a listing, and they were scrollable past:
+          people reached the upload slots without having read what we ask for,
+          then sent a mirror selfie and waited a day to be asked again.
+          Someone returning to the step with photos already on it is not asked
+          twice. */}
+      {!understood ? (
+        <div className="flex flex-col items-start gap-4 border-t border-black/10 pt-8">
+          <p className="text-sm font-bold">
+            Have a look at the examples above. Photos like the ones marked yes get an
+            offer the same day.
+          </p>
+          <button
+            type="button"
+            onClick={() => setUnderstood(true)}
+            className={cn(ui.btnPrimary, 'press-wide')}
+          >
+            Yes, I understand
+          </button>
+        </div>
+      ) : (
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
         {slots.map((i) => {
           const slot = PHOTO_SLOTS[i];
@@ -1602,6 +1637,7 @@ function PhotosStep({ photos, onAdd, onDropFiles, onRemove, onUseOriginal, onMov
           );
         })}
       </div>
+      )}
 
       <div className="flex flex-col gap-1">
         {photos.length > 1 && (

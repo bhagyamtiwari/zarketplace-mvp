@@ -42,7 +42,8 @@ import { log } from '../lib/log';
 import { EASE, DUR, stepForward, CONFIRM_DWELL_MS, CONFIRM_DWELL_REDUCED_MS } from '../lib/motion';
 
 import { useDialog } from '../lib/dialog';
-const mlog = log('authmodal');
+
+import { scrollToTop } from '../lib/scrollToTop';const mlog = log('authmodal');
 
 // Standard, pragmatic email regex.
 const EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
@@ -67,7 +68,12 @@ export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signI
   const succeed = React.useCallback(() => {
     onClose();
     if (onSuccess) onSuccess();
-    if (redirectTo) navigate(redirectTo);
+    // Going somewhere: the router's ScrollToTop puts us at the top of it.
+    if (redirectTo) { navigate(redirectTo); return; }
+    // Staying put: the modal closes onto a page that has changed underneath
+    // (a header that now knows your name, a gate that has opened) while you
+    // are still parked wherever you were when you pressed Sign in.
+    scrollToTop();
   }, [onClose, onSuccess, redirectTo, navigate]);
 
   const [mode, setMode] = React.useState<Mode>(signInOnly ? 'password' : 'phone');

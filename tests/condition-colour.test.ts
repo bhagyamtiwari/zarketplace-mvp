@@ -37,22 +37,44 @@ const distance = (a: string, b: string) => {
 const WHITE = '#FFFFFF';
 const ZINC_50 = '#FAFAFA'; // the Conditions guide panels
 
+// 3:1, not 4.5:1. These bars are a graphic, so WCAG 1.4.11 governs them, not
+// the text rule. The first version of this file held them to 4.5:1, which is
+// the threshold for body copy, and that stricter-than-necessary floor is what
+// kept the ramp dark enough to read as muddy.
+const GRAPHIC = 3;
+
 test('every tint is legible on both grounds it is drawn on', () => {
   for (const c of CONDITIONS) {
     for (const [ground, name] of [[WHITE, 'white'], [ZINC_50, 'zinc-50']] as const) {
       const ratio = contrast(c.tint, ground);
       assert.ok(
-        ratio >= 4.5,
-        `${c.name} ${c.tint} on ${name} is ${ratio.toFixed(2)}:1, needs 4.5:1`,
+        ratio >= GRAPHIC,
+        `${c.name} ${c.tint} on ${name} is ${ratio.toFixed(2)}:1, needs ${GRAPHIC}:1`,
       );
     }
   }
 });
 
-test('a filled bar is clearly not an empty one', () => {
+// A filled bar and an empty one are told apart by form, solid against
+// outline, rather than by shade, so what has to hold is that the outline
+// itself is visible on the grounds it is drawn on. Testing fill-against-empty
+// contrast would re-impose the coupling the outline exists to break.
+test('an empty bar is visible enough to be counted', () => {
+  for (const [ground, name] of [[WHITE, 'white'], [ZINC_50, 'zinc-50']] as const) {
+    const ratio = contrast(CONDITION_EMPTY, ground);
+    assert.ok(
+      ratio >= GRAPHIC,
+      `the empty-bar outline on ${name} is ${ratio.toFixed(2)}:1, needs ${GRAPHIC}:1`,
+    );
+  }
+});
+
+// The point of brightening the ramp: it must stay clear of the floor, but it
+// should no longer be sitting at body-copy darkness either.
+test('the ramp is bright, not just legal', () => {
   for (const c of CONDITIONS) {
-    const ratio = contrast(c.tint, CONDITION_EMPTY);
-    assert.ok(ratio >= 3, `${c.name} against an empty bar is only ${ratio.toFixed(2)}:1`);
+    const ratio = contrast(c.tint, WHITE);
+    assert.ok(ratio <= 6, `${c.name} is ${ratio.toFixed(2)}:1 on white, darker than the ramp intends`);
   }
 });
 

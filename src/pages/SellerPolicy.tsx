@@ -40,7 +40,11 @@ export function SellerPolicy() {
       >
         <div className="flex flex-col gap-4">
           <h1 className="text-4xl sm:text-5xl font-black tracking-tighter uppercase">How Selling Works</h1>
-          <p className="body-longform measure">We buy your item for a fixed amount. You keep it until someone buys it from us.</p>
+          {/* .measure caps at 488px, which is right for a paragraph and wrong
+              for a standfirst: this one sentence broke with "from us." alone
+              on a second line. Wider, and balanced, so where it has to wrap it
+              wraps into two even lines rather than leaving an orphan. */}
+          <p className="body-longform max-w-[36rem] text-balance">We buy your item for a fixed amount. You keep it until someone buys it from us.</p>
         </div>
 
         <ProcessFlow steps={SELLING} />

@@ -959,9 +959,16 @@ export function Marketplace() {
   );
 }
 
+// Column count follows the width the grid actually has, not a ladder of
+// viewport breakpoints. Breakpoints could not see the filter rail, so a 1440
+// laptop got five narrow cards; they also ignore browser zoom, which changes
+// CSS pixels and so should change the count. The 240px floor puts four across
+// the 1089px grid a 1440 screen leaves, and scales from there. Two stays
+// hard-coded below sm: one card per row on a phone is a catalogue you scroll
+// forever.
 function FeedGrid({ children }: { children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-x-4 gap-y-10">
+    <div className="grid grid-cols-2 sm:[grid-template-columns:repeat(auto-fill,minmax(240px,1fr))] gap-x-4 gap-y-10">
       {children}
     </div>
   );

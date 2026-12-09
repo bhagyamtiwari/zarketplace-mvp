@@ -15,6 +15,14 @@
 export const EASE = [0.16, 1, 0.3, 1] as const;
 
 /**
+ * The same curve for a plain CSS transition, where Motion is not involved.
+ * The gallery rail was running cubic-bezier(0.22, 1, 0.36, 1) as a style
+ * string, which the sweep for hand-written easings missed because it was
+ * looking for Motion's `ease:` array and this is a stylesheet value.
+ */
+export const EASE_CSS = 'cubic-bezier(0.16, 1, 0.3, 1)';
+
+/**
  * BrandKit's three timing bands, in seconds.
  *
  *   micro     150-250ms   feedback: presses, toggles, a field going invalid

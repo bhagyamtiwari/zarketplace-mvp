@@ -17,6 +17,7 @@ import { ChevronLeft, ChevronRight, X, Minus, Plus } from 'lucide-react';
 import { variantUrl, variantSrcSet } from '../lib/images';
 import { cn } from '../lib/utils';
 
+import { DUR, EASE_CSS } from '../lib/motion';
 // Photos are the vendor's and the listing's; the usual soft deterrents against
 // casual saving, which is all any of this can be.
 const PROTECT: React.CSSProperties = {
@@ -117,7 +118,7 @@ export function ProductGallery({ images, alt }: Props) {
         onPointerUp={onPointerUp}
         onPointerCancel={() => { gesture.current = null; setDragX(0); setDragging(false); }}
         onContextMenu={(e) => e.preventDefault()}
-        className="relative overflow-hidden bg-zinc-100 touch-pan-y select-none outline-none focus-visible:ring-2 focus-visible:ring-black cursor-zoom-in lg:flex-1 lg:min-w-0"
+        className="group/frame relative overflow-hidden bg-zinc-100 touch-pan-y select-none outline-none focus-visible:ring-2 focus-visible:ring-black cursor-zoom-in lg:flex-1 lg:min-w-0"
         style={{ ...PROTECT, aspectRatio: String(ratio) }}
       >
         {/* One rail carrying every image, moved as a unit. The old version
@@ -127,7 +128,7 @@ export function ProductGallery({ images, alt }: Props) {
           className="flex h-full w-full"
           style={{
             transform: `translate3d(calc(${-index * 100}% + ${dragX}px), 0, 0)`,
-            transition: dragging ? 'none' : 'transform 320ms cubic-bezier(0.22, 1, 0.36, 1)',
+            transition: dragging ? 'none' : `transform ${DUR.step * 1000}ms ${EASE_CSS}`,
           }}
         >
           {images.map((img, i) => (
@@ -150,6 +151,36 @@ export function ProductGallery({ images, alt }: Props) {
           ))}
         </div>
 
+        {/* Back on the photograph, at BT's call. They were taken off it once
+            because an overlay sits on the garment you came to look at; the
+            answer to that is not to hide them but to keep them off the middle
+            of the frame and quiet until wanted. Small, at the edges, and they
+            stop the press reaching the frame underneath, which would open the
+            zoom instead of turning the page. */}
+        {count > 1 && (
+          <>
+            {([[-1, 'Previous image', 'left-2'], [1, 'Next image', 'right-2']] as const).map(
+              ([dir, label, side]) => (
+                <button
+                  key={label}
+                  type="button"
+                  aria-label={label}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => { e.stopPropagation(); go(dir); }}
+                  className={cn(
+                    'absolute top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center',
+                    'rounded-full bg-white/85 text-black backdrop-blur-sm transition',
+                    'hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-black',
+                    'opacity-0 focus-visible:opacity-100 group-hover/frame:opacity-100 sm:opacity-100',
+                    side,
+                  )}
+                >
+                  {dir === -1 ? <ChevronLeft className="h-5 w-5" /> : <ChevronRight className="h-5 w-5" />}
+                </button>
+              ),
+            )}
+          </>
+        )}
       </div>
 
       {count > 1 && (

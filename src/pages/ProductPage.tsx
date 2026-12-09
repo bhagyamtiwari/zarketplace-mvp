@@ -385,7 +385,7 @@ export function ProductPage() {
           looked worse than they are: an even split put you close enough to
           see every thread before you had decided you were interested. */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
-        <div className="lg:col-span-6">
+        <div className="lg:col-span-5">
           {listing.is_sold ? (
             <div className="relative [&_img]:grayscale [&_img]:opacity-60">
               <ProductGallery images={images} alt={listing.title} />
@@ -408,7 +408,7 @@ export function ProductPage() {
           initial={fadeRise.initial}
           animate={fadeRise.animate}
           transition={fadeRise.transition}
-          className="lg:col-span-6 lg:max-w-[40rem] lg:sticky lg:self-start flex flex-col"
+          className="lg:col-span-7 lg:max-w-[48rem] lg:sticky lg:self-start flex flex-col"
           style={{ top: infoTop }}
         >
           {/* Instant Ship first, as a sign: it is the one thing that differs
@@ -516,10 +516,11 @@ export function ProductPage() {
               </div>
             ) : (
               <>
+                <div className="flex flex-col gap-3 sm:flex-row">
                 <button
                   type="button"
                   onClick={handleBuyNow}
-                  className="press-wide w-full bg-black py-5 text-center text-xs font-black uppercase tracking-[0.3em] text-white transition-colors hover:bg-zinc-800"
+                  className="press-wide w-full sm:flex-[3] bg-black py-4 text-center text-xs font-black uppercase tracking-[0.3em] text-white transition-colors hover:bg-zinc-800"
                 >
                   Buy it now
                 </button>
@@ -534,10 +535,11 @@ export function ProductPage() {
                     await add(listing);
                     setCartMsg('Added to cart');
                   }}
-                  className="press-wide w-full border border-black py-5 text-center text-xs font-black uppercase tracking-[0.3em] text-black transition-colors hover:bg-black hover:text-white"
+                  className="press-wide w-full sm:flex-[2] border border-black py-4 text-center text-xs font-black uppercase tracking-[0.3em] text-black transition-colors hover:bg-black hover:text-white"
                 >
                   {has(listing.id) ? 'In cart, view cart' : 'Add to cart'}
                 </button>
+                </div>
                 {/* Putting something in the cart changed one line of the page
                     and changed it between two frames. It arrives now, and it
                     is announced: role="status" so the confirmation reaches a
@@ -689,14 +691,14 @@ export function ProductPage() {
               <>
                 <dt>Condition</dt>
                 <dd>
-                  {/* The bars first, then the word. On the grid the bars are
-                      all there is room for, so this is where someone learns
-                      what they meant there. */}
+                  {/* The word first, then the bars. The name is the thing
+                      being read, and the bars rank it; the other way round
+                      made you decode a mark before you knew what it measured. */}
                   <span className="flex items-center gap-2">
-                    <ConditionBars condition={listing.condition} size="md" />
                     <Link to="/conditions-guide" className="font-bold underline underline-offset-4 decoration-black/30 hover:decoration-black">
                       {condition.name}
                     </Link>
+                    <ConditionBars condition={listing.condition} size="md" />
                   </span>
                   <span className="block leading-relaxed">{condition.desc}</span>
                 </dd>

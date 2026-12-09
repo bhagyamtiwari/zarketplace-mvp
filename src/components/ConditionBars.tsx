@@ -80,11 +80,17 @@ export function ConditionBars({
             key={i}
             aria-hidden
             className={cn(bar, 'block shrink-0')}
-            style={{
-              backgroundColor: i < tier.bars
-                ? (onDark ? '#FFFFFF' : tier.tint)
-                : (onDark ? 'rgba(255,255,255,0.3)' : CONDITION_EMPTY),
-            }}
+            style={
+              i < tier.bars
+                ? { backgroundColor: onDark ? '#FFFFFF' : tier.tint }
+                // Not filled: an outline, so filled and unfilled differ in
+                // form and not only in shade. Colour alone could not carry it
+                // once the ramp got bright.
+                : {
+                    backgroundColor: 'transparent',
+                    boxShadow: `inset 0 0 0 1px ${onDark ? 'rgba(255,255,255,0.45)' : CONDITION_EMPTY}`,
+                  }
+            }
           />
         ))}
       </span>

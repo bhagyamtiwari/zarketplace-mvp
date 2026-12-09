@@ -50,10 +50,10 @@ export interface ConditionOption {
 // damage, and the form already requires that in writing and in a close-up
 // photograph before a flawed item can be submitted.
 export const CONDITIONS: ConditionOption[] = [
-  { name: 'Pristine', grade: '4/4', bars: 4, tint: '#14593C', desc: 'Like new. Never worn, or worn once, with no visible wear.' },
-  { name: 'Great',    grade: '3/4', bars: 3, tint: '#4A7340', desc: 'Lightly worn, well kept. No flaws. Ready to wear.' },
-  { name: 'Good',     grade: '2/4', bars: 2, tint: '#8A6A1F', desc: 'Used, with light fading or small marks. Solid shape, plenty of life left.' },
-  { name: 'Worn',     grade: '1/4', bars: 1, tint: '#9C4B2A', desc: 'Clear wear: fading, marks, loose threads or damage, shown in the listing.' },
+  { name: 'Pristine', grade: '4/4', bars: 4, tint: '#00875A', desc: 'Like new. Never worn, or worn once, with no visible wear.' },
+  { name: 'Great',    grade: '3/4', bars: 3, tint: '#3F9A33', desc: 'Lightly worn, well kept. No flaws. Ready to wear.' },
+  { name: 'Good',     grade: '2/4', bars: 2, tint: '#B57F00', desc: 'Used, with light fading or small marks. Solid shape, plenty of life left.' },
+  { name: 'Worn',     grade: '1/4', bars: 1, tint: '#CC5428', desc: 'Clear wear: fading, marks, loose threads or damage, shown in the listing.' },
 ];
 
 /** Retired tiers, mapped so an older listing still resolves to a live one. */
@@ -65,4 +65,17 @@ export function conditionByName(name: string): ConditionOption | undefined {
 }
 
 /** The ground an unfilled bar is drawn on. Light enough to read as absent. */
-export const CONDITION_EMPTY = '#E4E4E7';
+/**
+ * The outline of a bar that is not filled.
+ *
+ * It used to be a pale fill, #E4E4E7, which coupled two things that pull
+ * against each other: a brighter filled bar is lighter, and a lighter filled
+ * bar contrasts less with a pale empty one. Three-way contrast (fill against
+ * the page, empty against the page, fill against empty) cannot all clear 3:1
+ * by lightness alone.
+ *
+ * So the empty bar is a shape now, not a shade: an outline against a solid.
+ * That difference survives any fill we choose, and frees the ramp to be as
+ * bright as the 3:1 floor allows. 3.43:1 on white, 3.28:1 on zinc-50.
+ */
+export const CONDITION_EMPTY = '#8A8A91';
