@@ -35,6 +35,38 @@ function itemName(title: string | null, brand: string | null): string {
   const b = (brand ?? '').trim();
   return b && !t.toLowerCase().includes(b.toLowerCase()) ? `${b} ${t}` : t;
 }
+/**
+ * The title Google matches a shopper's query against.
+ *
+ * Merchant Center disallows promotional and extraneous text in a title, and a
+ * shopper searching for a denim jacket does not type an Instagram handle. One
+ * live title reads "Kardo @thisiskardo kardo.co Blue Denim Dual Zip Jacket":
+ * two thirds of the words before the product are the seller advertising
+ * themselves, and Google weighs the whole string.
+ *
+ * Only unambiguous junk comes out, because a title is the single strongest
+ * ranking signal in Shopping and mangling a real word costs more than leaving
+ * a stray one in. Handles and bare domains, nothing else. Typos and
+ * duplicated brands are real problems in the catalogue, but they need a human
+ * reading each one, not a regex.
+ *
+ * Deliberately NOT used by itemSlug: a slug is a URL that is already indexed
+ * and already linked, and this would quietly change it.
+ */
+export function shoppingTitle(name: string): string {
+  return name
+    // A whole email address first, so the handle rule below cannot leave its
+    // local part behind as a stray word. Contact details in a title are
+    // prohibited just as plainly as a handle is.
+    .replace(/(^|\s)[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, '$1')
+    // @handle, as long as it is a whole word.
+    .replace(/(^|\s)@[A-Za-z0-9._]+\b/g, '$1')
+    // A bare domain: a word, a dot, a known ending, and no path.
+    .replace(/(^|\s)[A-Za-z0-9-]+\.(?:com|co|in|net|org|shop|store|io|xyz)(?:\.[a-z]{2})?\b/gi, '$1')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 function itemSlug(title: string | null | undefined, brand: string | null | undefined): string {
   let s = itemName(title ?? null, brand ?? null)
     .normalize('NFKD').replace(/[̀-ͯ]/g, '')
@@ -94,7 +126,7 @@ export default async function handler(_req: any, res: any) {
     .map((l) => {
       const name = itemName(l.title, l.brand);
       const size = l.size_type?.trim() || l.size?.trim() || '';
-      const title = `${name}${size ? `, size ${size}` : ''} (pre-owned)`.slice(0, 150);
+      const title = `${shoppingTitle(name)}${size ? `, size ${size}` : ''} (pre-owned)`.slice(0, 150);
       const description = (l.description?.trim()
         || `Pre-owned ${name}${size ? `, size ${size}` : ''}${l.condition ? `, in ${l.condition.toLowerCase()} condition` : ''}. Checked at our hub and sold and shipped by zarketplace.`).slice(0, 5000);
       const extra = (l.image_urls ?? []).filter((u) => u && u !== l.image_url && u.startsWith('http')).slice(0, 10);
