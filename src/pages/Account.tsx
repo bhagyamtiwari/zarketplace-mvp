@@ -22,7 +22,7 @@ import { useAuth } from '../lib/auth';
 import { RequireAuth } from '../components/RequireAuth';
 import { AccountLayout } from '../components/AccountLayout';
 import { adminHref } from '../lib/adminHost';
-import { VPA_REGEX } from '../components/UpiVpaInput';
+import { UpiVpaInput } from '../components/UpiVpaInput';
 import { log } from '../lib/log';
 import { usePageMeta, META } from '../lib/pageMeta';
 import { ui } from '../lib/ui';
@@ -49,6 +49,9 @@ function AccountInner() {
   const [firstName, setFirstName] = React.useState('');
   const [lastName, setLastName] = React.useState('');
   const [upiVpa, setUpiVpa] = React.useState('');
+  // Whether the two UPI fields currently agree. Seeded true: a VPA already on
+  // file arrives prefilled in both fields and must not read as an error.
+  const [upiOk, setUpiOk] = React.useState(true);
   const [pan, setPan] = React.useState('');
   const [savedPan, setSavedPan] = React.useState('');
   const [isVendor, setIsVendor] = React.useState(false);
@@ -72,6 +75,7 @@ function AccountInner() {
       setLastName(space === -1 ? '' : full.slice(space + 1).trim());
     }
     setUpiVpa(profile?.default_upi_vpa ?? '');
+    setUpiOk(true);
   }, [profile, user]);
 
   // The vendor record, if there is one. Its existence is what decides whether
@@ -89,7 +93,14 @@ function AccountInner() {
     return () => { cancelled = true; };
   }, [user]);
 
-  const upiValid = !upiVpa || VPA_REGEX.test(upiVpa);
+  // The dual input is the only judge of this now: it reports valid when both
+  // fields agree, and when both are empty. Stable identity, because the input
+  // reports through an effect that depends on this callback.
+  const onUpiChange = React.useCallback((v: string, valid: boolean) => {
+    setUpiOk(valid);
+    if (valid) setUpiVpa(v);
+  }, []);
+  const upiValid = upiOk;
   const panValid = !pan || PAN_REGEX.test(pan);
   // Once payout details are submitted at first sale, the UPI ID is frozen -
   // the database rejects a change either way, so don't offer the field.
@@ -105,8 +116,8 @@ function AccountInner() {
       setErrorMsg('Enter your first name and surname.');
       return;
     }
-    if (upiVpa && !upiValid) {
-      setErrorMsg('Enter a valid UPI ID like name@upi, or leave it blank.');
+    if (!upiValid) {
+      setErrorMsg('Enter your UPI ID the same way in both fields, or leave both empty.');
       return;
     }
     if (pan && !panValid) {
@@ -152,7 +163,7 @@ function AccountInner() {
       phone={profile?.phone ?? null}
       firstName={firstName} onFirstName={setFirstName}
       lastName={lastName} onLastName={setLastName}
-      upiVpa={upiVpa} onUpiVpa={setUpiVpa} upiValid={upiValid} upiLocked={upiLocked}
+      upiVpa={upiVpa} onUpiVpa={onUpiChange} upiValid={upiValid} upiLocked={upiLocked}
       showPan={isVendor} pan={pan} onPan={setPan} panValid={panValid}
       saving={saving} saved={saved} errorMsg={errorMsg} onSave={handleSave}
     />
@@ -167,7 +178,7 @@ export function AccountForm({
   email: string; phone: string | null;
   firstName: string; onFirstName: (v: string) => void;
   lastName: string; onLastName: (v: string) => void;
-  upiVpa: string; onUpiVpa: (v: string) => void; upiValid: boolean; upiLocked: boolean;
+  upiVpa: string; onUpiVpa: (v: string, valid: boolean) => void; upiValid: boolean; upiLocked: boolean;
   showPan: boolean; pan: string; onPan: (v: string) => void; panValid: boolean;
   saving: boolean; saved: boolean; errorMsg: string | null; onSave: () => void;
 }) {
@@ -212,27 +223,28 @@ export function AccountForm({
 
         <section className="flex flex-col gap-6">
           <h2 className={ui.sectionTitle}>Payouts</h2>
-          <div className="flex flex-col gap-2">
-            <label htmlFor="acc-upi" className={ui.label}>UPI ID</label>
-            <input
-              id="acc-upi"
-              type="text"
-              value={upiVpa}
-              onChange={(e) => onUpiVpa(e.target.value.trim())}
-              placeholder="yourname@upi"
-              autoComplete="off"
-              spellCheck={false}
-              disabled={upiLocked}
-              className={ui.input}
-            />
-            {upiLocked && (
+          {upiLocked ? (
+            <div className="flex flex-col gap-2">
+              <ReadOnly label="UPI ID" value={upiVpa || 'Not on file'} />
               <p className={ui.help}>
                 Locked since your first sale, so money is never sent somewhere new by mistake.{' '}
                 <Link to="/contact" className={cn(ui.link, 'font-bold')}>Write to us</Link> to change it.
               </p>
-            )}
-            {upiVpa && !upiValid && <p className={ui.error}>Enter a valid UPI ID, like name@upi.</p>}
-          </div>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2">
+              {/* Typed twice, with paste blocked on the second field, exactly
+                  as it is at intake. This was a single plain input, which made
+                  the profile the one place a payout address could be changed
+                  on one unconfirmed keystroke. It is the only field here where
+                  a wrong character sends your money to a stranger. */}
+              <UpiVpaInput value={upiVpa} onChange={onUpiVpa} allowBlank />
+              <p className={ui.help}>
+                This is where your payouts go, so it is typed twice and the second field will not take a paste.
+              </p>
+              {!upiValid && <p className={ui.error}>Both UPI fields need to match, or leave both empty.</p>}
+            </div>
+          )}
           {showPan && (
             <div className="flex flex-col gap-2">
               <label htmlFor="acc-pan" className={ui.label}>PAN</label>
