@@ -593,11 +593,37 @@ export function ProductPage() {
             )}
             <dt>Size</dt>
             <dd className="font-bold">{listing.size_type || 'One size'}</dd>
+            {fitsLike && (
+              <>
+                <dt>Fits like</dt>
+                <dd className="font-bold">{fitsLike}</dd>
+              </>
+            )}
+            {condition && (
+              <>
+                <dt>Condition</dt>
+                <dd>
+                  {/* The word first, then the bars. The name is the thing
+                      being read, and the bars rank it; the other way round
+                      made you decode a mark before you knew what it measured. */}
+                  <span className="flex items-center gap-2">
+                    <Link to="/conditions-guide" className="font-bold underline underline-offset-4 decoration-black/30 hover:decoration-black">
+                      {condition.name}
+                    </Link>
+                    <ConditionBars condition={listing.condition} size="md" />
+                  </span>
+                  <span className="block leading-relaxed">{condition.desc}</span>
+                </dd>
+              </>
+            )}
             {/* MODEL.md §8: "it did not fit" is the biggest single reason
-                used clothing comes back, so the numbers sit in the facts
-                list, under the size they qualify, rather than in a section of
-                their own below the buttons. Inches first; stored in
-                centimetres. */}
+                used clothing comes back, so the numbers sit in the facts list
+                rather than in a section of their own below the buttons. They
+                come after the one-word facts above, which are scanned, and
+                before the rest: a table of numbers read against something you
+                already own is a different act of reading, and putting it
+                between Size and Fits like pushed the words apart. Inches
+                first; stored in centimetres. */}
             {measurements.length > 0 && (
               <>
                 <dt>Measurements</dt>
@@ -678,29 +704,6 @@ export function ProductPage() {
                 />
               </picture>
             )}
-                </dd>
-              </>
-            )}
-            {fitsLike && (
-              <>
-                <dt>Fits like</dt>
-                <dd className="font-bold">{fitsLike}</dd>
-              </>
-            )}
-            {condition && (
-              <>
-                <dt>Condition</dt>
-                <dd>
-                  {/* The word first, then the bars. The name is the thing
-                      being read, and the bars rank it; the other way round
-                      made you decode a mark before you knew what it measured. */}
-                  <span className="flex items-center gap-2">
-                    <Link to="/conditions-guide" className="font-bold underline underline-offset-4 decoration-black/30 hover:decoration-black">
-                      {condition.name}
-                    </Link>
-                    <ConditionBars condition={listing.condition} size="md" />
-                  </span>
-                  <span className="block leading-relaxed">{condition.desc}</span>
                 </dd>
               </>
             )}

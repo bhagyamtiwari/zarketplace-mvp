@@ -16,7 +16,7 @@ import { ProcessFlow, type FlowStep } from '../components/ProcessFlow';
 // fulfillment_config.ship_by_days.
 const SELLING: FlowStep[] = [
   { label: 'Add your item', detail: 'Photos, size and an honest condition.' },
-  { label: 'Accept our offer', detail: 'A fixed amount in rupees. You have 7 days to decide.' },
+  { label: 'Accept our offer', detail: 'Within 24 hours, a fixed amount in rupees. You have 7 days to decide.' },
   { label: 'We collect it', detail: 'When someone buys it, a courier picks it up from your door.' },
   { label: 'Get paid', detail: 'Once it reaches us and passes our check.' },
 ];
@@ -49,11 +49,21 @@ export function SellerPolicy() {
 
         <ProcessFlow steps={SELLING} />
 
-        <div className="flex flex-col gap-12 text-black body-longform">
+        {/* BrandKit "Measure (line length)": long-form prose caps at 62ch.
+            Uncapped, these sections set to the full 1024px shell, which is 141
+            characters a line at our body size - BrandKit calls 90 "past the
+            point where the eye reliably finds the next line". The shell and
+            the left edge do not move, so this page still lines up with every
+            other one; only the line does. The flow above keeps the container
+            width, as BrandKit asks for diagrams and media. */}
+        <div className="flex flex-col gap-12 text-black body-longform max-w-[62ch]">
           <section className="flex flex-col gap-4">
             <h2 className={H2}>Our offer</h2>
             {/* MODEL.md §2: the one permitted framing of what the payout
-                covers. No breakdown, no share of anything, no link to our price. */}
+                covers, quoted. No breakdown, no share of anything, no link to
+                our price. "if it does not sell" is on the COPY_RULES banned
+                list and stands only here, because MODEL.md fixes this sentence
+                word for word. Everywhere else it is "if we have not sold it". */}
             <p>We buy your item outright. Our offer is a fixed amount in rupees, and once you accept it, it does not change, whatever we later sell the item for. This is what we will pay you. We cover shipping both ways, payment processing and handling, and we carry the risk if it does not sell.</p>
           </section>
 
@@ -61,7 +71,7 @@ export function SellerPolicy() {
             <h2 className={H2}>Until someone buys it</h2>
             <ul className={LIST}>
               <li><strong>It stays with you.</strong> Keep it packed, unworn and as you described it, and do not sell it anywhere else.</li>
-              <li><strong>It is on sale for 30 days</strong> from when you accept. If it does not sell, it comes off the site and nothing is owed either way. We may offer to try again at a new amount.</li>
+              <li><strong>It is on sale for 30 days</strong> from when you accept. If we have not sold it by then, it comes off the site and nothing is owed either way. We may offer to try again at a new amount.</li>
               <li><strong>We check in.</strong> Every couple of weeks we email to ask if you still have it. If two go unanswered, we take it off the site.</li>
               <li><strong>You can change your mind.</strong> Withdraw it from Your items any time until someone buys it. There is no charge.</li>
             </ul>
@@ -106,6 +116,22 @@ export function SellerPolicy() {
             <p>Email <a href="mailto:contact@zarketplace.com" className="font-bold text-black underline">contact@zarketplace.com</a> or WhatsApp <a href="https://wa.me/918505927538" target="_blank" rel="noreferrer" className="font-bold text-black underline">8505-ZARKET</a>.</p>
           </section>
         </div>
+
+        {/* This page is where "Sell to us" in the nav lands, and it ended on
+            an email address: a vendor who had just read the whole thing and
+            decided yes had to go back to the bar to find Get an offer.
+            BrandKit's long-form pattern ends on an inverted black panel, so
+            the closing statement and the way in are the same block. */}
+        <section className="mt-8 flex w-full flex-col gap-5 bg-black p-6 text-white sm:p-10">
+          <h2 className="text-3xl font-black uppercase tracking-tighter sm:text-4xl">What will we pay?</h2>
+          <p className="body-longform max-w-[62ch]">Tell us about your item. We come back within 24 hours with a fixed amount in rupees. Decline it and you have lost nothing.</p>
+          <Link
+            to="/sell"
+            className="press inline-flex items-center justify-center gap-2 self-start bg-white px-8 py-4 text-[11px] font-black uppercase tracking-[0.2em] text-black transition-colors hover:bg-zinc-200"
+          >
+            Get an offer
+          </Link>
+        </section>
       </motion.div>
     </div>
   );
