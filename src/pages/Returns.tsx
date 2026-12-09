@@ -32,7 +32,7 @@ export function Returns() {
           <h1 className="text-4xl sm:text-5xl font-black tracking-tighter uppercase">Returns</h1>
         </div>
 
-        <div className="flex flex-col gap-12 text-black body-longform [&>p+p]:-mt-8">
+        <div className="measure-prose flex flex-col gap-12 text-black body-longform [&>p+p]:-mt-8">
           <div className="flex flex-col gap-6">
             <div className="flex flex-col gap-2">
               <p className="text-xl font-black uppercase tracking-tight">We sent it, so it comes back to us.</p>

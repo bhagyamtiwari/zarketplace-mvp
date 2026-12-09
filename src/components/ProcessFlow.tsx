@@ -68,7 +68,10 @@ export function ProcessFlow({ steps }: { steps: FlowStep[] }) {
     <ol
       ref={listRef}
       onMouseLeave={() => setOverride(null)}
-      className="flex flex-col lg:flex-row lg:items-stretch"
+      // not-prose: on the pages that set this flow inside a prose column
+      // (Returns, Buyer Protection), it is a diagram and keeps the container
+      // width rather than the 62ch measure.
+      className="not-prose flex flex-col lg:flex-row lg:items-stretch"
     >
       {steps.map((step, i) => {
         const current = i === active;

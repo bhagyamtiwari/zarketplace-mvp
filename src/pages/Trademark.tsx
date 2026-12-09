@@ -22,7 +22,7 @@ export function Trademark() {
           <h1 className="text-4xl sm:text-5xl font-black tracking-tighter uppercase">Trademark &amp; Brand Notice</h1>
         </div>
 
-        <div className="flex flex-col gap-12 text-black body-longform [&>p+p]:-mt-8">
+        <div className="measure-prose flex flex-col gap-12 text-black body-longform [&>p+p]:-mt-8">
           <p>
             zarketplace is a pre-owned fashion retailer operated by {LEGAL_NAME}. We buy items from individuals and resell them under our own name. Please read the following carefully: it explains what we sell, how brand names appear on our site, and how rights holders can reach us.
           </p>

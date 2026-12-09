@@ -23,7 +23,7 @@ export function Terms() {
           <h1 className="text-4xl sm:text-5xl font-black tracking-tighter uppercase">Terms of Service</h1>
         </div>
 
-        <div className="flex flex-col gap-12 text-black body-longform [&>p+p]:-mt-8">
+        <div className="measure-prose flex flex-col gap-12 text-black body-longform [&>p+p]:-mt-8">
           <section className="flex flex-col gap-4">
             <h2 className="text-xl font-black uppercase tracking-tight text-black">What zarketplace Is</h2>
             <p>zarketplace buys pre-owned and one-of-one fashion from individuals and resells it under its own GST registration. When you buy from zarketplace you are buying from zarketplace: we are the seller of record for every listing, and every order is sold and shipped by us. When you sell to zarketplace you are selling us the item outright, for an amount agreed before the item is listed. These are two separate transactions.</p>

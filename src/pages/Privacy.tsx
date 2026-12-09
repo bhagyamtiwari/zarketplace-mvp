@@ -23,7 +23,7 @@ export function Privacy() {
           <p className="text-[11px] font-medium tracking-normal">Last updated 23 September 2026</p>
         </div>
 
-        <div className="flex flex-col gap-12 text-black body-longform [&>p+p]:-mt-8">
+        <div className="measure-prose flex flex-col gap-12 text-black body-longform [&>p+p]:-mt-8">
           <p>zarketplace is run by {LEGAL_NAME} (CIN {CIN}, GSTIN {GSTIN}), at {ADDRESS_ONE_LINE}. We decide what personal data is collected through this site and why, which makes us responsible for it under India's Digital Personal Data Protection Act, 2023.</p>
 
           <p>This Privacy Policy explains how zarketplace ("we", "us", or "our") collects, uses, and shares your personal information when you use our services, including visiting zarketplace.com or contacting us. By using our site or services, you agree to this policy. If you disagree, please don’t use our services. We may update this policy from time to time, and the latest version will always be on our site with the updated date.</p>

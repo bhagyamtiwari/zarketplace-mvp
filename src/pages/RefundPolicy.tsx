@@ -21,7 +21,7 @@ export function RefundPolicy() {
           <h1 className="text-4xl sm:text-5xl font-black tracking-tighter uppercase">Refund Policy</h1>
         </div>
 
-        <div className="flex flex-col gap-12 text-black body-longform [&>p+p]:-mt-8">
+        <div className="measure-prose flex flex-col gap-12 text-black body-longform [&>p+p]:-mt-8">
           <p>This page covers what happens to your money. For the process of cancelling an order or flagging an item to send back, see our <Link to="/returns" className="font-bold text-black underline">Returns</Link> page.</p>
 
           <section className="flex flex-col gap-4">

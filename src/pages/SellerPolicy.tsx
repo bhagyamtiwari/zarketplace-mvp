@@ -49,14 +49,11 @@ export function SellerPolicy() {
 
         <ProcessFlow steps={SELLING} />
 
-        {/* BrandKit "Measure (line length)": long-form prose caps at 62ch.
-            Uncapped, these sections set to the full 1024px shell, which is 141
-            characters a line at our body size - BrandKit calls 90 "past the
-            point where the eye reliably finds the next line". The shell and
-            the left edge do not move, so this page still lines up with every
-            other one; only the line does. The flow above keeps the container
-            width, as BrandKit asks for diagrams and media. */}
-        <div className="flex flex-col gap-12 text-black body-longform max-w-[62ch]">
+        {/* .measure-prose: BrandKit's 62ch line. The shell and the left edge
+            do not move, so this page still lines up with every other one;
+            only the line does. The flow above keeps the container width, as
+            BrandKit asks for diagrams. */}
+        <div className="measure-prose flex flex-col gap-12 text-black body-longform">
           <section className="flex flex-col gap-4">
             <h2 className={H2}>Our offer</h2>
             {/* MODEL.md §2: the one permitted framing of what the payout
@@ -122,9 +119,9 @@ export function SellerPolicy() {
             decided yes had to go back to the bar to find Get an offer.
             BrandKit's long-form pattern ends on an inverted black panel, so
             the closing statement and the way in are the same block. */}
-        <section className="mt-8 flex w-full flex-col gap-5 bg-black p-6 text-white sm:p-10">
+        <section className="measure-prose mt-8 flex w-full flex-col gap-5 bg-black p-6 text-white sm:p-10">
           <h2 className="text-3xl font-black uppercase tracking-tighter sm:text-4xl">What will we pay?</h2>
-          <p className="body-longform max-w-[62ch]">Tell us about your item. We come back within 24 hours with a fixed amount in rupees. Decline it and you have lost nothing.</p>
+          <p className="body-longform">Tell us about your item. We come back within 24 hours with a fixed amount in rupees. Decline it and you have lost nothing.</p>
           <Link
             to="/sell"
             className="press inline-flex items-center justify-center gap-2 self-start bg-white px-8 py-4 text-[11px] font-black uppercase tracking-[0.2em] text-black transition-colors hover:bg-zinc-200"

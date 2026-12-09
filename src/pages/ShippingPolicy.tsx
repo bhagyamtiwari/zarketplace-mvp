@@ -21,7 +21,7 @@ export function ShippingPolicy() {
           <h1 className="text-4xl sm:text-5xl font-black tracking-tighter uppercase">Shipping Policy</h1>
         </div>
 
-        <div className="flex flex-col gap-12 text-black body-longform [&>p+p]:-mt-8">
+        <div className="measure-prose flex flex-col gap-12 text-black body-longform [&>p+p]:-mt-8">
           {/* "Same-day dispatch" used to be the first and only number on this
               page. It is true, and it answers a question nobody asked: the clock
               it describes starts once an item is already in our hands, which on

@@ -38,7 +38,7 @@ export function Mission() {
             there is no placeholder: an empty frame promising a video reads as
             unfinished. */}
 
-        <div className="flex flex-col gap-12 text-black body-longform [&>p+p]:-mt-8">
+        <div className="measure-prose flex flex-col gap-12 text-black body-longform [&>p+p]:-mt-8">
           <section className="flex flex-col gap-4">
             <h2 className="text-xl font-black uppercase tracking-tight text-black">Sustainability is not a product</h2>
             <p>
