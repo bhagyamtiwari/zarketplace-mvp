@@ -34,6 +34,7 @@ import { DiscountCodes } from '../components/admin/DiscountCodes';
 import { SiteErrors } from '../components/admin/SiteErrors';
 import { OwnStock } from '../components/admin/OwnStock';
 import { REJECTION_REASONS_FIXABLE, REJECTION_REASONS_FINAL, isFinalRejection } from '../lib/acquisition';
+import { panOutstanding, type PanStanding } from '../lib/pan';
 import { Loading } from '../components/Loading';
 
 const adlog = log('admin');
@@ -63,6 +64,9 @@ interface EmailLogRow {
   error_message: string | null;
   created_at: string;
 }
+
+/** A vendor's payout identity: where the money goes, and whether we may send it. */
+type VendorPay = PanStanding & { upi_vpa: string | null };
 
 type LeafKind = 'overview' | 'orders' | 'listings' | 'payouts' | 'users' | 'emails' | 'audit' | 'settings' | 'discounts' | 'errors' | 'ownstock';
 
@@ -241,7 +245,10 @@ function Console() {
   const [orders, setOrders] = React.useState<Order[]>([]);
   const [listings, setListings] = React.useState<Listing[]>([]);
   const [payouts, setPayouts] = React.useState<VendorPayout[]>([]);
-  const [vendorUpi, setVendorUpi] = React.useState<Map<string, string | null>>(new Map());
+  // Where each vendor's money goes, and whether we are allowed to send it:
+  // the PAN state travels with the UPI ID because the payouts screen needs
+  // both to decide whether its own button works.
+  const [vendorPay, setVendorPay] = React.useState<Map<string, VendorPay>>(new Map());
   const [acqByListing, setAcqByListing] = React.useState<Map<string, AcqRow>>(new Map());
   const [refundsOverdue, setRefundsOverdue] = React.useState(0);
   const [users, setUsers] = React.useState<AdminUser[]>([]);
@@ -289,8 +296,9 @@ function Console() {
       ));
       const { data: pr } = await supabase.from('pending_refunds').select('hours_pending');
       setRefundsOverdue(((pr as Array<{ hours_pending: number }>) ?? []).filter((x) => x.hours_pending >= 24).length);
-      const { data: v } = await supabase.from('vendors').select('id, upi_vpa');
-      setVendorUpi(new Map(((v as Array<{ id: string; upi_vpa: string | null }>) ?? []).map((x) => [x.id, x.upi_vpa])));
+      const { data: v } = await supabase.from('vendors').select('id, upi_vpa, pan, pan_required_at');
+      setVendorPay(new Map(((v as Array<{ id: string } & VendorPay>) ?? [])
+        .map((x) => [x.id, { upi_vpa: x.upi_vpa, pan: x.pan, pan_required_at: x.pan_required_at }])));
       setOrders((o.data as Order[]) ?? []);
       // The demo items that filled the shop before launch (titles ending in
       // "(Demo)") are archived and never real stock: kept out of every queue
@@ -458,7 +466,7 @@ function Console() {
               ) : (
                 <LeafView
                   leaf={leaf} orders={orders} listings={listings} acqByListing={acqByListing} payouts={payouts} users={users}
-                  vendorUpi={vendorUpi} refundsOverdue={refundsOverdue}
+                  vendorPay={vendorPay} refundsOverdue={refundsOverdue}
                   emails={emails} audit={audit} userCtx={userCtx}
                   onOpenOrder={(id) => setDrawer({ type: 'order', id })}
                   onOpenListing={(id) => setDrawer({ type: 'listing', id })}
@@ -528,17 +536,17 @@ function GlobalSearch({ orders, listings, users, onOpenOrder, onOpenListing }: {
 // Views
 // ---------------------------------------------------------------------------
 
-function LeafView({ leaf, orders, listings, acqByListing, payouts, users, vendorUpi, refundsOverdue, emails, audit, userCtx, onOpenOrder, onOpenListing, onOpenLeaf }: {
+function LeafView({ leaf, orders, listings, acqByListing, payouts, users, vendorPay, refundsOverdue, emails, audit, userCtx, onOpenOrder, onOpenListing, onOpenLeaf }: {
   leaf: Leaf; orders: Order[]; listings: Listing[]; acqByListing: Map<string, AcqRow>;
   payouts: VendorPayout[]; users: AdminUser[];
-  vendorUpi: Map<string, string | null>; refundsOverdue: number;
+  vendorPay: Map<string, VendorPay>; refundsOverdue: number;
   emails: EmailLogRow[]; audit: AuditEntry[]; userCtx: UserCtx;
   onOpenOrder: (id: string) => void; onOpenListing: (id: string) => void; onOpenLeaf: (key: string) => void;
 }) {
   if (leaf.kind === 'overview') return <OverviewView orders={orders} listings={listings} acqByListing={acqByListing} payouts={payouts} refundsOverdue={refundsOverdue} onOpenLeaf={onOpenLeaf} />;
   if (leaf.kind === 'orders') return <OrdersView rows={orders.filter(leaf.order ?? (() => true))} onOpen={onOpenOrder} />;
   if (leaf.kind === 'listings') return <ListingsView rows={listings.filter((l) => (leaf.listing ?? (() => true))(l, acqByListing.get(l.id)))} acqByListing={acqByListing} orders={orders} onOpen={onOpenListing} />;
-  if (leaf.kind === 'payouts') return <PayoutsView rows={payouts.filter(leaf.payout ?? (() => true))} listings={listings} vendorUpi={vendorUpi} />;
+  if (leaf.kind === 'payouts') return <PayoutsView rows={payouts.filter(leaf.payout ?? (() => true))} listings={listings} vendorPay={vendorPay} />;
   if (leaf.kind === 'users') return <UsersView rows={users.filter((u) => (leaf.user ?? (() => true))(u, userCtx))} />;
   if (leaf.kind === 'emails') return <EmailsView rows={emails} />;
   if (leaf.kind === 'audit') return <AuditView rows={audit} />;
@@ -815,8 +823,8 @@ function ListingsView({ rows, acqByListing, orders, onOpen }: { rows: Listing[];
 // owed because we accepted an item into inventory; whether the buyer has paid,
 // or been delivered to, has nothing to do with it. An operator looking at this
 // screen is looking at the inbound purchase, on its own.
-function PayoutsView({ rows, listings, vendorUpi }: {
-  rows: VendorPayout[]; listings: Listing[]; vendorUpi: Map<string, string | null>;
+function PayoutsView({ rows, listings, vendorPay }: {
+  rows: VendorPayout[]; listings: Listing[]; vendorPay: Map<string, VendorPay>;
 }) {
   const titleById = new Map(listings.map((l) => [l.id, l.title]));
   const [busy, setBusy] = React.useState<string | null>(null);
@@ -838,15 +846,24 @@ function PayoutsView({ rows, listings, vendorUpi }: {
     <div className="overflow-x-auto border border-black/10">
       <table className="w-full text-left">
         <thead><tr className="border-b border-black/10 bg-black/[0.02]">
-          <Th>Item</Th><Th>Vendor UPI</Th><Th right>Amount</Th><Th>Due</Th><Th>Status</Th><Th right>Action</Th>
+          <Th>Item</Th><Th>Vendor UPI</Th><Th>PAN</Th><Th right>Amount</Th><Th>Due</Th><Th>Status</Th><Th right>Action</Th>
         </tr></thead>
         <tbody>
-          {rows.map((p) => (
+          {rows.map((p) => {
+            const v = vendorPay.get(p.vendor_id);
+            // The database refuses this update too. The button is disabled so
+            // nobody makes a transfer by hand and then finds they cannot
+            // record it.
+            const blocked = panOutstanding(v);
+            return (
             <tr key={p.id} className="border-b border-black/5 last:border-0">
               <td className="py-3 px-3 text-[11px] font-black uppercase">
                 {titleById.get(p.acquisition_id) ?? p.acquisition_id.slice(0, 8)}
               </td>
-              <td className="py-3 px-3 text-[11px] font-mono">{vendorUpi.get(p.vendor_id) ?? '-'}</td>
+              <td className="py-3 px-3 text-[11px] font-mono">{v?.upi_vpa ?? '-'}</td>
+              <td className={cn('py-3 px-3 text-[11px] font-mono', blocked && 'font-black uppercase tracking-widest text-amber-700')}>
+                {blocked ? 'Needed' : v?.pan ?? '-'}
+              </td>
               <td className="py-3 px-3 text-xs font-black text-right tabular-nums">{formatCurrency(Number(p.amount))}</td>
               <td className="py-3 px-3 text-[11px] ink-mid">{new Date(p.due_at).toLocaleDateString()}</td>
               <td className="py-3 px-3 text-[11px] font-black uppercase tracking-widest">
@@ -854,15 +871,17 @@ function PayoutsView({ rows, listings, vendorUpi }: {
               </td>
               <td className="py-3 px-3 text-right">
                 {p.status !== 'sent' && (
-                  <button onClick={() => markPaid(p)} disabled={busy === p.id}
-                    className="inline-flex min-w-[7.5rem] items-center justify-center gap-2 border border-black px-3 py-1 text-[11px] font-black uppercase tracking-widest hover:bg-black hover:text-white disabled:opacity-50">
+                  <button onClick={() => markPaid(p)} disabled={busy === p.id || blocked}
+                    title={blocked ? 'This vendor has passed the PAN threshold for the year and has no PAN on file. Ask them for it first.' : undefined}
+                    className="inline-flex min-w-[7.5rem] items-center justify-center gap-2 border border-black px-3 py-1 text-[11px] font-black uppercase tracking-widest hover:bg-black hover:text-white disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-black">
                     {busy === p.id && <Loader2 aria-hidden className="h-3 w-3 animate-spin" />}
-                    {busy === p.id ? 'Marking' : 'Mark Sent'}
+                    {busy === p.id ? 'Marking' : blocked ? 'PAN needed' : 'Mark Sent'}
                   </button>
                 )}
               </td>
             </tr>
-          ))}
+            );
+          })}
         </tbody>
       </table>
     </div>

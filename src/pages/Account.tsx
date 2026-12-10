@@ -12,6 +12,12 @@
 // paying them: it lives on their vendor record (public.vendors.pan, which a
 // vendor may update on their own row), and that record is created by their
 // first submission. A buyer who has never sold to us never sees the field.
+//
+// It is optional until it is not. The database watches what we have paid
+// someone over a financial year and, when that crosses the line an accountant
+// set, stamps vendors.pan_required_at. From then on the field here says so,
+// their payouts page says so, and the payout itself will not go out without
+// it. Nothing on this side knows the threshold; see src/lib/pan.ts.
 
 import * as React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -30,10 +36,8 @@ import { DUR, EASE } from '../lib/motion';
 import { cn } from '../lib/utils';
 
 import { ErrorText } from '../components/ErrorText';
+import { normalisePan, isValidPan, panOutstanding } from '../lib/pan';
 const acclog = log('account');
-
-// Five letters, four digits, one letter: the format every PAN takes.
-const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 
 export function Account() {
   usePageMeta(META.account);
@@ -55,6 +59,9 @@ function AccountInner() {
   const [pan, setPan] = React.useState('');
   const [savedPan, setSavedPan] = React.useState('');
   const [isVendor, setIsVendor] = React.useState(false);
+  // Set by the database the first time this vendor's payouts for the year
+  // crossed the threshold. Never written from here.
+  const [panRequiredAt, setPanRequiredAt] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
   const [saved, setSaved] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
@@ -83,12 +90,13 @@ function AccountInner() {
   React.useEffect(() => {
     if (!user) return;
     let cancelled = false;
-    supabase.from('vendors').select('pan').eq('id', user.id).maybeSingle().then(({ data, error }) => {
+    supabase.from('vendors').select('pan, pan_required_at').eq('id', user.id).maybeSingle().then(({ data, error }) => {
       if (cancelled) return;
       if (error) { acclog.warn('vendor read failed', error); return; }
       setIsVendor(!!data);
       setPan(data?.pan ?? '');
       setSavedPan(data?.pan ?? '');
+      setPanRequiredAt(data?.pan_required_at ?? null);
     });
     return () => { cancelled = true; };
   }, [user]);
@@ -101,7 +109,10 @@ function AccountInner() {
     if (valid) setUpiVpa(v);
   }, []);
   const upiValid = upiOk;
-  const panValid = !pan || PAN_REGEX.test(pan);
+  const panValid = !pan || isValidPan(pan);
+  // What the payouts page and the hub both read: we asked, and we still do
+  // not have one. Checked against the saved value, not what is in the box.
+  const panNeeded = panOutstanding({ pan: savedPan || null, pan_required_at: panRequiredAt });
   // Once payout details are submitted at first sale, the UPI ID is frozen -
   // the database rejects a change either way, so don't offer the field.
   const upiLocked = !!profile?.payout_locked_at;
@@ -164,7 +175,7 @@ function AccountInner() {
       phone={profile?.phone ?? null}
       fullName={fullName} onFullName={setFullName}
       upiVpa={upiVpa} onUpiVpa={onUpiChange} upiValid={upiValid} upiLocked={upiLocked}
-      showPan={isVendor} pan={pan} onPan={setPan} panValid={panValid}
+      showPan={isVendor} pan={pan} onPan={setPan} panValid={panValid} panNeeded={panNeeded}
       saving={saving} saved={saved} errorMsg={errorMsg} onSave={handleSave}
     />
   );
@@ -173,12 +184,12 @@ function AccountInner() {
 /** The page, from values. Kept apart from loading and saving so it can be looked at. */
 export function AccountForm({
   email, phone, fullName, onFullName, upiVpa, onUpiVpa, upiValid, upiLocked,
-  showPan, pan, onPan, panValid, saving, saved, errorMsg, onSave,
+  showPan, pan, onPan, panValid, panNeeded, saving, saved, errorMsg, onSave,
 }: {
   email: string; phone: string | null;
   fullName: string; onFullName: (v: string) => void;
   upiVpa: string; onUpiVpa: (v: string, valid: boolean) => void; upiValid: boolean; upiLocked: boolean;
-  showPan: boolean; pan: string; onPan: (v: string) => void; panValid: boolean;
+  showPan: boolean; pan: string; onPan: (v: string) => void; panValid: boolean; panNeeded?: boolean;
   saving: boolean; saved: boolean; errorMsg: string | null; onSave: () => void;
 }) {
   return (
@@ -235,20 +246,30 @@ export function AccountForm({
             </div>
           )}
           {showPan && (
-            <div className="flex flex-col gap-2">
+            /* Optional until the year's payouts pass the line, and loud from
+               then on, because at that point it is the only thing standing
+               between someone and their money. */
+            <div className={cn('flex flex-col gap-2', panNeeded && 'border border-black bg-amber-100 p-4')}>
               <label htmlFor="acc-pan" className={ui.label}>PAN</label>
               <input
                 id="acc-pan"
                 type="text"
                 value={pan}
-                onChange={(e) => onPan(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
+                onChange={(e) => onPan(normalisePan(e.target.value))}
                 placeholder="ABCDE1234F"
                 autoComplete="off"
                 spellCheck={false}
-                maxLength={10}
-                className={cn(ui.input, 'tracking-wider')}
+                /* No maxLength: the browser counts the characters typed, not
+                   the ones kept, so a PAN typed with a space or a dash hit
+                   the limit early and lost its last letter in silence.
+                   normalisePan is the only thing that trims it. */
+                className={cn(ui.input, 'tracking-wider', panNeeded && 'bg-white')}
               />
-              <p className={ui.help}>We may ask for your PAN before a payout, which is a standard requirement on payments of this kind.</p>
+              <p className={ui.help}>
+                {panNeeded
+                  ? 'We need this before your next payout. What we are paying you this year has passed the point where we are expected to hold a PAN for the person we are paying.'
+                  : 'We may ask for your PAN before a payout, which is a standard requirement on payments of this kind.'}
+              </p>
               {pan && !panValid && <ErrorText urgency="polite">A PAN is five letters, four numbers and one letter.</ErrorText>}
             </div>
           )}
