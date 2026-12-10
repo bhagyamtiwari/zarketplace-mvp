@@ -51,7 +51,7 @@ export function Condition() {
                   the same thing twice in one card. */}
               <h2 className="flex items-center gap-2.5 text-base sm:text-lg font-bold text-black">
                 <ConditionBars condition={c.name} size="md" />
-                {c.name}
+                {c.label}
                 <span className="text-sm font-medium">{c.grade}</span>
               </h2>
               <p className="text-sm leading-snug sm:leading-[1.75] sm:pt-1">{c.desc}</p>

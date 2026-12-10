@@ -274,7 +274,7 @@ export function ListingEditor({ listing, onCancel, onSaved }: {
           <span className={LABEL}>Condition</span>
           <select value={condition} onChange={(e) => setCondition(e.target.value)} className={INPUT}>
             <option value="">Choose</option>
-            {CONDITIONS.map((c) => <option key={c.name} value={c.name}>{c.name} ({c.grade})</option>)}
+            {CONDITIONS.map((c) => <option key={c.name} value={c.name}>{c.label} ({c.grade})</option>)}
           </select>
         </label>
         <label className="flex flex-col gap-1.5 sm:col-span-2">

@@ -19,7 +19,7 @@ import { log } from '../lib/log';
 import { usePageMeta, META } from '../lib/pageMeta';
 import { useFavorites, useFavoritesSyncTick, favoriteSnapshots, refreshSnapshots, removeFavorite, type FavoriteSnapshot } from '../lib/favorites';
 import { GoneFavorites } from '../components/GoneFavorites';
-import { CONDITIONS } from '../lib/condition';
+import { CONDITIONS, conditionByName } from '../lib/condition';
 import { CATEGORY_SIZES, ALL_SIZES } from '../lib/sizes';
 import { reportError } from '../lib/errorReport';
 import { DUR, EASE, fadeRise } from '../lib/motion';
@@ -506,7 +506,10 @@ export function Marketplace() {
     ...(category ? [{ label: category, remove: () => selectCategory(null) }] : []),
     ...brands.map((b) => ({ label: b, remove: () => toggleInList('brand', brands, b) })),
     ...sizes.map((z) => ({ label: `Size ${z}`, remove: () => toggleInList('size_type', sizes, z) })),
-    ...conditions.map((c) => ({ label: c, remove: () => toggleInList('condition', conditions, c) })),
+    // The chip says what the filter row said. `c` is the stored value,
+    // which is not always the word we show: the bottom tier is stored as
+    // Worn and shown as Well worn.
+    ...conditions.map((c) => ({ label: conditionByName(c)?.label ?? c, remove: () => toggleInList('condition', conditions, c) })),
     ...(minPrice !== null || maxPrice !== null ? [{
       label: minPrice !== null && maxPrice !== null ? `₹${minPrice.toLocaleString('en-IN')} to ₹${maxPrice.toLocaleString('en-IN')}`
         : minPrice !== null ? `From ₹${minPrice.toLocaleString('en-IN')}` : `Up to ₹${maxPrice!.toLocaleString('en-IN')}`,
@@ -596,7 +599,7 @@ export function Marketplace() {
 
       <PanelSection title="Condition" count={conditions.length}>
         {CONDITIONS.map((c) => (
-          <CheckRow key={c.name} label={c.name} count={conditionCounts.get(c.name) ?? 0}
+          <CheckRow key={c.name} label={c.label} count={conditionCounts.get(c.name) ?? 0}
             checked={conditions.includes(c.name)} onChange={() => toggleInList('condition', conditions, c.name)} />
         ))}
       </PanelSection>
