@@ -142,7 +142,7 @@ const NAV: Section[] = [
       hint: 'New items from sellers, waiting on us. Open one, set the price and our offer, and send it, or turn it down. We promise an answer within 24 hours.',
       listing: needsApproval },
     { key: 'l_with_vendor', slug: 'offer-sent', step: 2, label: 'Offer sent', kind: 'listings',
-      hint: 'We have sent an offer and are waiting on the seller. Offers close by themselves after 7 days. Nothing to do.',
+      hint: 'We have sent an offer and are waiting on the vendor. Offers close by themselves after 7 days. Nothing to do.',
       listing: (l, a) => l.status === 'pending' && a?.offer_status === 'offered' },
     { key: 'l_live', slug: 'live', step: 3, label: 'Live', kind: 'listings',
       hint: 'On the site for sale.',
@@ -152,16 +152,16 @@ const NAV: Section[] = [
     // Split deliberately. These were one queue, and merging them is what let
     // an item waiting on a vendor look like work an operator could do.
     { key: 'l_accepted', slug: 'accepted', label: 'Accepted, not live', kind: 'listings', hideWhenEmpty: true,
-      hint: 'The seller accepted but the item did not go live. Open it and put it live.',
+      hint: 'The vendor accepted but the item did not go live. Open it and put it live.',
       listing: (l, a) => l.status === 'pending' && a?.offer_status === 'accepted' },
     // Live listings that could never be picked up: no usable pickup address.
     { key: 'l_no_pickup', slug: 'no-pickup-address', label: 'No pickup address', kind: 'listings', hideWhenEmpty: true,
-      hint: 'Live items a courier could not collect. Get an address from the seller, or take the item down.',
+      hint: 'Live items a courier could not collect. Get an address from the vendor, or take the item down.',
       listing: (l) => l.status === 'approved' && !l.is_sold && !l.pickup_address?.pincode },
     // reject_listing writes acquisitions.offer_status, never listings.status,
     // so this is keyed on the acquisition as well as the listing.
     { key: 'l_rejected', slug: 'closed', label: 'Turned down', kind: 'listings',
-      hint: 'Items we turned down, offers that ran out after 7 days, and offers the seller said no to. They can be reopened from the item.',
+      hint: 'Items we turned down, offers that ran out after 7 days, and offers the vendor said no to. They can be reopened from the item.',
       listing: (l, a) => l.status !== 'approved' && (CLOSED_OFFER.has(a?.offer_status ?? '') || l.status === 'rejected') },
     { key: 'l_archived', slug: 'archived', label: 'Archived', kind: 'listings', hint: 'Taken down. Kept for the record.',
       listing: (l) => l.status === 'archived' || l.status === 'suspended' },
@@ -664,7 +664,7 @@ function OrdersView({ rows, onOpen }: { rows: Order[]; onOpen: (id: string) => v
     <div className="overflow-x-auto border border-black/10">
       <table className="w-full text-left">
         <thead><tr className="border-b border-black/10 bg-black/[0.02]">
-          <Th>Order</Th><Th>Item</Th><Th>Buyer</Th><Th>Seller</Th><Th right>Amount</Th><Th>Date</Th><Th>Status</Th><Th right>Open</Th>
+          <Th>Order</Th><Th>Item</Th><Th>Buyer</Th><Th>Vendor</Th><Th right>Amount</Th><Th>Date</Th><Th>Status</Th><Th right>Open</Th>
         </tr></thead>
         <tbody>
           {rows.map((o) => (
@@ -1413,7 +1413,7 @@ function OrderDrawer({ order, payouts, emails, audit, backLabel, onClose, onDone
 
       <Sec title="Payment">
         <Row k="Item" v={formatCurrency(Number(order.amount))} />
-        <Row k="Shipping (buyer paid)" v={order.free_shipping ? 'Free (seller-funded)' : formatCurrency(Number(order.shipping_cost))} />
+        <Row k="Shipping (buyer paid)" v={order.free_shipping ? 'Free (we paid)' : formatCurrency(Number(order.shipping_cost))} />
         <Row k="Protection fee" v={formatCurrency(Number(order.buyer_protection_fee))} />
         {Number(order.discount_amount ?? 0) > 0 && (
           <Row k={`Promo code (${order.discount_code ?? 'code'})`} v={`-${formatCurrency(Number(order.discount_amount))}`} />
@@ -1651,7 +1651,7 @@ function ListingDrawer({ listing, acq, orders, payouts, audit, backLabel, onClos
             <Switch on={authentic} onToggle={toggleAuthentic} label="Authenticity confirmed" />
           </div>
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm text-emerald-950">
-            <dt>Seller says</dt>
+            <dt>Vendor says</dt>
             <dd className="font-bold">{vendorSaysAuthentic === 'Yes' ? 'Authentic' : vendorSaysAuthentic === 'No' ? 'Not confirmed by them' : 'Not asked'}</dd>
             <dt>Our decision</dt>
             <dd className="font-bold">{authentic ? 'Confirmed authentic' : 'Not confirmed yet'}</dd>
