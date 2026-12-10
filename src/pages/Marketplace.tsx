@@ -538,7 +538,7 @@ export function Marketplace() {
           faster than anything else. Category follows because it is also a
           row of tabs over the grid, so someone who has come to this column
           has usually narrowed by it already. */}
-      <PanelSection title="Price" count={minPrice !== null || maxPrice !== null ? 1 : 0} defaultOpen>
+      <PanelSection title="Price" count={minPrice !== null || maxPrice !== null ? 1 : 0}>
         <PriceFilter min={minPrice} max={maxPrice} onApply={setPrice} />
       </PanelSection>
 
@@ -548,7 +548,7 @@ export function Marketplace() {
 
       {/* Category drives the same parameter as the tabs over the grid, so
           whichever you use, the other shows it. */}
-      <PanelSection title="Category" count={category ? 1 : 0} defaultOpen>
+      <PanelSection title="Category" count={category ? 1 : 0}>
         {/* One at a time, so these are drawn as radios. "All categories"
             carries no count: it is the absence of this filter, not a bucket
             of its own. */}
@@ -565,38 +565,14 @@ export function Marketplace() {
         ))}
       </PanelSection>
 
-      {/* Instant Ship and Favorites are one-click cuts rather than filters you
-          build up, so on a computer they sit beside the search as chips. Here
-          they are the phone's version of the same two, in the sheet: lg:hidden
-          takes them out of the column, which only exists at that width. */}
-      <label className="lg:hidden flex min-h-[44px] cursor-pointer items-center justify-between gap-3 border-b border-black/10 py-3">
-        <span className="flex flex-col">
-          <span className="text-sm font-bold">Instant Ship</span>
-          <span className="text-xs ink-mid">At our hub, dispatched next day</span>
-        </span>
-        <span className="flex items-center gap-2">
-          <input type="checkbox" checked={quick === 'verified'} onChange={() => toggleParam('q', 'verified')} className="h-4 w-4 accent-black" />
-        </span>
-      </label>
-
-      {favorites.size > 0 && (
-        <label className="lg:hidden flex min-h-[44px] cursor-pointer items-center justify-between gap-3 border-b border-black/10 py-3">
-          <span className="flex flex-col">
-            <span className="text-sm font-bold">Favorites</span>
-            <span className="text-xs ink-mid">Only the ones you have saved</span>
-          </span>
-          <input type="checkbox" checked={quick === 'saved'} onChange={() => toggleParam('q', 'saved')} className="h-4 w-4 accent-black" />
-        </label>
-      )}
-
-      <PanelSection title="Gender" count={gender ? 1 : 0} fixed>
+      <PanelSection title="Gender" count={gender ? 1 : 0}>
         {GENDERS.map((g) => (
           <CheckRow key={g} label={g} count={genderCount(g)} radio
             checked={gender === g} onChange={() => toggleParam('gender', g)} />
         ))}
       </PanelSection>
 
-      <PanelSection title="Condition" count={conditions.length} fixed>
+      <PanelSection title="Condition" count={conditions.length}>
         {CONDITIONS.map((c) => (
           <CheckRow key={c.name} label={c.name} count={conditionCounts.get(c.name) ?? 0}
             checked={conditions.includes(c.name)} onChange={() => toggleInList('condition', conditions, c.name)} />
@@ -620,6 +596,33 @@ export function Marketplace() {
         </div>
         {sizeOptions.every((z) => !sizeCounts.get(z)) && !sizes.length && <p className="text-xs ink-mid">No sizes in this selection.</p>}
       </PanelSection>
+
+      {/* Instant Ship and Favorites are one-click cuts rather than filters you
+          build up, so on a computer they sit beside the search as chips. Here
+          they are the phone's version of the same two, in the sheet: lg:hidden
+          takes them out of the column, which only exists at that width.
+          They sit after the folding sections rather than among them: a
+          two-line switch wedged between closed headings broke the run of
+          six, and read as though the headings above it had failed to open. */}
+      <label className="lg:hidden flex min-h-[44px] cursor-pointer items-center justify-between gap-3 border-b border-black/10 py-3">
+        <span className="flex flex-col">
+          <span className="text-sm font-bold">Instant Ship</span>
+          <span className="text-xs ink-mid">At our hub, dispatched next day</span>
+        </span>
+        <span className="flex items-center gap-2">
+          <input type="checkbox" checked={quick === 'verified'} onChange={() => toggleParam('q', 'verified')} className="h-4 w-4 accent-black" />
+        </span>
+      </label>
+
+      {favorites.size > 0 && (
+        <label className="lg:hidden flex min-h-[44px] cursor-pointer items-center justify-between gap-3 border-b border-black/10 py-3">
+          <span className="flex flex-col">
+            <span className="text-sm font-bold">Favorites</span>
+            <span className="text-xs ink-mid">Only the ones you have saved</span>
+          </span>
+          <input type="checkbox" checked={quick === 'saved'} onChange={() => toggleParam('q', 'saved')} className="h-4 w-4 accent-black" />
+        </label>
+      )}
 
     </div>
   );
@@ -1120,16 +1123,16 @@ function Tab({ active, onClick, children }: { active: boolean; onClick: () => vo
 
 // One folding section of the filter column. A count of what is chosen in it
 // shows beside the title, so a folded section still says it is filtering.
-function PanelSection({ title, count, defaultOpen = false, fixed = false, children }: {
-  title: string; count: number; defaultOpen?: boolean; fixed?: boolean; children: React.ReactNode;
+//
+// Every section starts closed, with no way to open by default. Half of them
+// used to open themselves, and two could not be closed at all, which meant
+// the column opened as a wall of options several screens tall: you had to
+// scroll the filters to find the filter you wanted. Closed, the whole set is
+// six lines, you can see all six at once, and you open the one you came for.
+function PanelSection({ title, count, children }: {
+  title: string; count: number; children: React.ReactNode;
 }) {
-  const [open, setOpen] = React.useState(defaultOpen || count > 0);
-  if (fixed) return (
-    <div className="border-b border-black/10 py-3">
-      <h3 className="flex min-h-[36px] items-center text-sm font-bold">{title}{count > 0 ? ` (${count})` : ''}</h3>
-      <div className="flex flex-col gap-1 pt-1">{children}</div>
-    </div>
-  );
+  const [open, setOpen] = React.useState(false);
   return (
     <div className="border-b border-black/10 py-3">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}

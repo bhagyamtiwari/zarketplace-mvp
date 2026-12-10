@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
 
 // Where each visited page was left, by history entry, so Back lands where you
@@ -30,7 +30,18 @@ export function ScrollToTop() {
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   }, []);
 
-  useEffect(() => {
+  // Layout, not plain effect, and this is the whole point of the component.
+  // A plain useEffect runs after the browser has painted, so arriving at a
+  // page from halfway down the last one drew the new page at the old scroll
+  // position for a frame or more before snapping it to the top. That flash of
+  // a mid-scrolled page is exactly what someone reads as "it didn't scroll
+  // up": you land in the middle of a page you have never seen and have to
+  // work out where you are. React Router puts navigations in a transition,
+  // so the new page commits only once its chunk has arrived, which makes the
+  // gap between commit and paint long enough to see. useLayoutEffect scrolls
+  // in the same frame, before anything is painted, so the page is simply
+  // there, at the top.
+  useLayoutEffect(() => {
     let tries = 0;
     let timer = 0;
     const page = pathname + hash;
