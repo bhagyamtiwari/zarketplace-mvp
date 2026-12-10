@@ -444,3 +444,11 @@ verify_jwt = true
 [functions.dispatch-vendor-emails]
 enabled = true
 verify_jwt = true
+
+# Public endpoint: the mail provider posts here with no Supabase session, the
+# same way razorpay-webhook works. Authenticity comes from the Standard
+# Webhooks signature, or from the shared secret header for a forwarder you
+# run yourself. It refuses every request unless one of those is configured.
+[functions.inbound-email]
+enabled = true
+verify_jwt = false

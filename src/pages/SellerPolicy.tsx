@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { usePageMeta, META } from '../lib/pageMeta';
 import { ProcessFlow, type FlowStep } from '../components/ProcessFlow';
+import { cn } from '../lib/utils';
+import { ui } from '../lib/ui';
 
 // The seller's guide, and the terms they agree to when they accept an offer.
 // Buyers have their own version on Buyer Protection, so this page speaks to one
@@ -38,13 +40,26 @@ export function SellerPolicy() {
         animate={{ opacity: 1, y: 0 }}
         className="flex flex-col gap-8"
       >
-        <div className="flex flex-col gap-4">
-          <h1 className="text-4xl sm:text-5xl font-black tracking-tighter uppercase">How Selling Works</h1>
-          {/* .measure caps at 488px, which is right for a paragraph and wrong
-              for a standfirst: this one sentence broke with "from us." alone
-              on a second line. Wider, and balanced, so where it has to wrap it
-              wraps into two even lines rather than leaving an orphan. */}
-          <p className="body-longform max-w-[36rem] text-balance">We buy your item for a fixed amount. You keep it until someone buys it from us.</p>
+        {/* The page whose whole job is to talk someone into selling had no way
+            to start selling on it: you read to the end and then had to find
+            the header again. The button sits on the title line, where the eye
+            lands first and where there is dead space on a wide screen, and it
+            is the same black primary the header uses, so it reads as the same
+            action and not a second, lesser one. */}
+        <div className="flex flex-col gap-8 sm:flex-row sm:items-start sm:justify-between sm:gap-12">
+          <div className="flex flex-col gap-4">
+            <h1 className="text-4xl sm:text-5xl font-black tracking-tighter uppercase">How Selling Works</h1>
+            {/* .measure caps at 488px, which is right for a paragraph and wrong
+                for a standfirst: this one sentence broke with "from us." alone
+                on a second line. Wider, and balanced, so where it has to wrap it
+                wraps into two even lines rather than leaving an orphan. */}
+            <p className="body-longform max-w-[36rem] text-balance">We buy your item for a fixed amount. You keep it until someone buys it from us.</p>
+          </div>
+          {/* Full width on a phone, where a button floated right of nothing is
+              just a small target in a big margin. */}
+          <Link to="/sell" className={cn(ui.btnPrimary, 'w-full shrink-0 sm:w-auto')}>
+            Get an offer
+          </Link>
         </div>
 
         <ProcessFlow steps={SELLING} />
@@ -114,6 +129,19 @@ export function SellerPolicy() {
             <h2 className={H2}>Need help?</h2>
             <p>Email <a href="mailto:contact@zarketplace.com" className="font-bold text-black underline">contact@zarketplace.com</a> or WhatsApp <a href="https://wa.me/918505927538" target="_blank" rel="noreferrer" className="font-bold text-black underline">8505-ZARKET</a>.</p>
           </section>
+
+          {/* The same action again at the end. Someone who has read every
+              term is the likeliest person on the page to act, and sending
+              them back up to the header to do it loses some of them. One
+              hairline above it so it reads as the end of the page rather
+              than another section of policy. */}
+          <div className="flex flex-col items-start gap-4 border-t border-black/10 pt-10">
+            <p className="text-xl font-black uppercase tracking-tight text-black">Ready when you are.</p>
+            <p className="body-longform max-w-[36rem]">Tell us about your item and we will come back within 24 hours with a fixed amount in rupees. Saying no costs you nothing.</p>
+            <Link to="/sell" className={cn(ui.btnPrimary, 'w-full sm:w-auto')}>
+              Get an offer
+            </Link>
+          </div>
         </div>
 
       </motion.div>

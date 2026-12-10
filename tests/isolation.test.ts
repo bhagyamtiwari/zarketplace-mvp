@@ -59,6 +59,11 @@ const OBJECTS = [
   // Nothing outside the trigger that writes it and notify-ops that drains it
   // has any business here.
   "ops_notifications",
+  // Inbound support mail. A ticket carries the sender's address and whatever
+  // they wrote, which can be anything, so it is operator-only: anon is
+  // revoked and the only policy is is_admin(). A vendor who wrote in reads
+  // their own ticket through nothing - there is no self-serve view of it.
+  "support_tickets",
 ];
 
 /**
@@ -78,7 +83,7 @@ const FORBIDDEN: Array<[RegExp, string]> = [
   [/pickup_address|pickup_pincode|pickup_state|hub_notes/i, "vendor or hub location"],
   [/asking_price/i, "the vendor's ask"],
   [/expected_resale|model_offer_amount|offer_breakdown|margin/i, "resale price or spread"],
-  [/buyer_name|buyer_email|buyer_phone|shipping_address|billing_address/i, "buyer identity"],
+  [/buyer_name|buyer_email|buyer_phone|from_email|shipping_address|billing_address/i, "buyer identity"],
   [/razorpay|payment_utr|payment_receipt/i, "payment records"],
 ];
 

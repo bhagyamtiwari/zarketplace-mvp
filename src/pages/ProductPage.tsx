@@ -609,12 +609,25 @@ export function ProductPage() {
                       made you decode a mark before you knew what it measured. */}
                   <span className="flex items-center gap-2">
                     <Link to="/conditions-guide" className="font-bold underline underline-offset-4 decoration-black/30 hover:decoration-black">
-                      {condition.name}
+                      {condition.label}
                     </Link>
                     <ConditionBars condition={listing.condition} size="md" />
                   </span>
                   <span className="block leading-relaxed">{condition.desc}</span>
                 </dd>
+              </>
+            )}
+            {/* The flaw, beside the grade rather than under the description
+                three screens down, which is where it used to be. A tier is a
+                category; what a buyer of second-hand clothing is actually
+                deciding on is the specific wear, and the one person who must
+                not have to hunt for it is the one about to pay. Here it is
+                also the line that makes "Well worn" mean something, instead
+                of leaving a single bar to imply whatever the reader fears. */}
+            {listing.has_flaws && listing.flaws_description && (
+              <>
+                <dt>Flaw</dt>
+                <dd className="leading-relaxed">{listing.flaws_description}</dd>
               </>
             )}
             {/* MODEL.md §8: "it did not fit" is the biggest single reason
@@ -726,20 +739,15 @@ export function ProductPage() {
             <dd className="font-bold">{listing.sku || `ZKT-${listing.id.slice(0, 8).toUpperCase()}`}</dd>
           </dl>
 
-          {(listing.description || listing.has_flaws) && (
-            <section id="flaws" className="mt-10 flex scroll-mt-32 flex-col gap-3">
+          {listing.description && (
+            <section id="description" className="mt-10 flex scroll-mt-32 flex-col gap-3">
               <h2 className="text-[15px] font-bold">Item description</h2>
-              {listing.description && (
-                // The vendor's own formatting, from the same renderer the
-                // editor previews with. Markers only, never HTML: see
-                // lib/richText.
-                <RichText source={listing.description} />
-              )}
-              {listing.has_flaws && listing.flaws_description && (
-                <p className="text-sm leading-relaxed">
-                  <span className="font-bold">Flaw:</span> {listing.flaws_description}
-                </p>
-              )}
+              {/* The vendor's own formatting, from the same renderer the
+                  editor previews with. Markers only, never HTML: see
+                  lib/richText. The flaw used to be repeated at the foot of
+                  this section; it is a fact about the item, so it is stated
+                  once, in the facts. */}
+              <RichText source={listing.description} />
             </section>
           )}
 

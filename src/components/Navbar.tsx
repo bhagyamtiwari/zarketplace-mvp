@@ -53,6 +53,21 @@ export function Navbar() {
     return () => { document.body.style.overflow = prev; };
   }, [isMenuOpen]);
 
+  // The drawer closes itself on arrival, and this is not belt and braces for
+  // the closeMenu every link in it already calls: that close does not happen
+  // when the link points at a lazily loaded route, which is every page here
+  // except the feed. React Router runs a navigation inside a transition, the
+  // route suspends while its chunk downloads, React throws that render away
+  // and retries - and the close, batched into the same render, goes with it.
+  // So on a phone you tapped "Sell to us", the page changed underneath, and
+  // the menu was still standing over it with the body still scroll-locked:
+  // you arrived somewhere you had not asked to be and had to find the X to
+  // see it. Closing from the committed location instead is immune to that,
+  // and it is what the desktop account menu already does.
+  React.useEffect(() => {
+    setIsMenuOpen(false);
+  }, [location.pathname, location.search]);
+
 
   // The feed opens on a black hero. On a phone the bar sits directly on
   // top of it, so it goes black and merges into the banner rather than cutting a

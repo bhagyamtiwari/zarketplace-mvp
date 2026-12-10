@@ -26,9 +26,10 @@ import { Phone, Check, Loader2 } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { toNationalDigits } from '../lib/phone';
 import { PhoneOtpForm } from './PhoneOtpForm';
+import { usePhoneGateOpen } from '../lib/phoneGate';
 
 export function PhoneCapturePrompt() {
-  const { user, profile, refreshProfile, signOut } = useAuth();
+  const { profile, refreshProfile, signOut } = useAuth();
 
   const [done, setDone] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
@@ -39,7 +40,7 @@ export function PhoneCapturePrompt() {
   //
   // profile === null means "not loaded yet", not "nothing on file": acting on
   // it during that window would flash this at every user on every load.
-  const unverified = !!user && !!profile && !user.phone;
+  const unverified = usePhoneGateOpen();
   if (!unverified) return null;
 
   const finish = async () => {

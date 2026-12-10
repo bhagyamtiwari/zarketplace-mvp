@@ -3,7 +3,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'r
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { Marketplace } from './pages/Marketplace';
-import { MotionConfig } from 'motion/react';
+import { MotionConfig, motion } from 'motion/react';
 import { AuthProvider } from './lib/auth';
 import { EASE, DUR } from './lib/motion';
 import { CartProvider } from './lib/cart';
@@ -15,6 +15,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { Loading } from './components/Loading';
 import { CookieConsent } from './components/CookieConsent';
 import { PhoneCapturePrompt } from './components/PhoneCapturePrompt';
+import { ServiceNotice } from './components/ServiceNotice';
 import { FavoritesSync } from './components/FavoritesSync';
 import { useConsent } from './lib/cookieConsent';
 import { initAnalytics, trackPageview } from './lib/analytics';
@@ -71,6 +72,36 @@ function KeepSearch({ to }: { to: string }) {
 function RoutedErrorBoundary({ children }: { children: ReactNode }) {
   const location = useLocation();
   return <ErrorBoundary key={location.pathname}>{children}</ErrorBoundary>;
+}
+
+// Every page arrives rather than cutting in. With ScrollToTop putting the new
+// page at the top before it is painted, a hard cut is the one thing left that
+// makes a navigation feel like a jolt: the whole screen changes at once with
+// nothing to say it was a move. A short fade is enough to read as one
+// movement, and it lands inside BrandKit's step band, not the entrance band,
+// because going to the next page is a continuation of what the reader is
+// already doing.
+//
+// Opacity only, deliberately. A transform here would make this div the
+// containing block for every `position: fixed` thing inside a page - the
+// phone's filter sheet, the auth modal, the cookie bar - which would pin
+// them somewhere up the document instead of to the viewport. Opacity makes a
+// stacking context, which is harmless, and none at all once it reaches 1.
+//
+// It mounts inside RoutedErrorBoundary, which is keyed on the pathname, so
+// the fade restarts on every page without a key of its own. A query string
+// change (setting a filter) is not a new pathname, so the grid redraws
+// without the page fading underneath it.
+function PageFade({ children }: { children: ReactNode }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: DUR.step, ease: EASE }}
+    >
+      {children}
+    </motion.div>
+  );
 }
 
 // Reject actually disables Analytics/Speed Insights/PostHog - it isn't
@@ -190,12 +221,14 @@ function AdminHostApp() {
         <main className="flex-1">
           <RoutedErrorBoundary>
           <Suspense fallback={<div className="min-h-screen bg-black pt-40 text-white [&_button]:bg-white [&_button]:text-black" aria-busy="true"><Loading delayMs={400} /></div>}>
+          <PageFade>
           <Routes>
             <Route path="/" element={<Navigate to="/admin/today" replace />} />
             <Route path="/admin/*" element={<Admin />} />
             {shopRoutes}
             <Route path="*" element={<NotFound />} />
           </Routes>
+          </PageFade>
           </Suspense>
           </RoutedErrorBoundary>
         </main>
@@ -275,11 +308,13 @@ export default function App() {
           {/* The spinner waits 400ms, so a quick load shows nothing, and after
               ten seconds it asks for a reload instead of spinning forever. */}
           <Suspense fallback={<div className="min-h-[220vh] pt-40" aria-busy="true"><Loading delayMs={400} /></div>}>
+          <PageFade>
           <Routes>
             {shopRoutes}
             <Route path="/admin/*" element={<AdminRoute />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
+          </PageFade>
           </Suspense>
           </RoutedErrorBoundary>
         </main>
@@ -290,6 +325,10 @@ export default function App() {
             in practice means Google signups. Phone becomes the login identity
             once OTP lands, so the gap has to close before then. */}
         <PhoneCapturePrompt />
+        {/* The backlog apology. Five seconds after arrival, once per device,
+            and again on /sell because that is where the people it is about
+            are. It renders inside the Router because it reads the route. */}
+        <ServiceNotice />
         {/* Asked once per device, before sign-up: the GST state rule has to be
             understandable to a first-time visitor who has no account. */}
       </div>

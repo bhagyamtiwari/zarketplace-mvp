@@ -664,7 +664,7 @@ function CheckoutInner() {
         <div className="flex flex-wrap gap-3">
           <button
             type="button"
-            onClick={() => { setErrorMsg(null); forgetOrders(); setStep('checkout'); }}
+            onClick={() => { setErrorMsg(null); forgetOrders(); setStep('checkout'); scrollToTop(); }}
             className={ui.btnPrimary}
           >
             Try again

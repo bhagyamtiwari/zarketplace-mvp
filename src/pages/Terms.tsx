@@ -2,8 +2,8 @@ import { motion } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { usePageMeta, META } from '../lib/pageMeta';
-import { cn } from '../lib/utils';
 import { LEGAL_NAME, GSTIN, CIN, POSTAL_ADDRESS } from '../lib/business';
+import { DetailList } from '../components/DetailList';
 
 export function Terms() {
   usePageMeta(META.terms);
@@ -38,16 +38,15 @@ export function Terms() {
               it reads from src/lib/business.ts, which is the one place to
               change any of it. */}
             <p>zarketplace is a trading name of <strong>{LEGAL_NAME}</strong>, a company incorporated in India.</p>
-            {/* A ruled table, not more running text. These are the details
-                someone opens this page to check, and as five bold labels in
-                the body they read as another five paragraphs of policy. The
-                grid is drawn in black hairlines on white: the structure does
-                the work, with no grey and no filled panel. */}
-            <dl className="not-prose grid grid-cols-1 gap-px overflow-hidden border border-black bg-black sm:grid-cols-2">
-              {[
+            {/* The details someone opens this page to check, set apart from
+                the policy around them without being boxed in. DetailList is
+                the same mark the Grievance page uses, so the two pages state
+                their facts in one form. */}
+            <DetailList
+              items={[
                 { term: 'Legal name', value: LEGAL_NAME },
-                { term: 'CIN', value: CIN, mono: true },
-                { term: 'GSTIN', value: GSTIN, mono: true },
+                { term: 'CIN', value: CIN, code: true },
+                { term: 'GSTIN', value: GSTIN, code: true },
                 {
                   term: 'Customer care',
                   value: (
@@ -58,20 +57,9 @@ export function Terms() {
                     </>
                   ),
                 },
-                { term: 'Registered office', value: POSTAL_ADDRESS, wide: true },
-              ].map(({ term, value, mono, wide }) => (
-                <div
-                  key={term}
-                  className={cn(
-                    'flex flex-col gap-1.5 bg-white px-5 py-4',
-                    wide && 'sm:col-span-2',
-                  )}
-                >
-                  <dt className="text-[10px] font-black uppercase tracking-[0.2em] text-black">{term}</dt>
-                  <dd className={cn('text-sm leading-relaxed text-black', mono && 'tabular-nums tracking-wide')}>{value}</dd>
-                </div>
-              ))}
-            </dl>
+                { term: 'Registered office', value: POSTAL_ADDRESS },
+              ]}
+            />
           </section>
 
           <section className="flex flex-col gap-4">
@@ -86,7 +74,7 @@ export function Terms() {
 
           <section className="flex flex-col gap-4">
             <h2 className="text-xl font-black uppercase tracking-tight text-black">Payments & Policies</h2>
-            <p>All payments are processed securely through Razorpay. Shipping, vendor, and refund terms are governed by our <Link to="/shipping-policy" className="font-bold text-black underline">Shipping Policy</Link>, <Link to="/how-it-works" className="font-bold text-black underline">Vendor Policy</Link>, and <Link to="/refund-policy" className="font-bold text-black underline">Refund Policy</Link>.</p>
+            <p>All payments are processed securely through Razorpay. Shipping, vendor, and refund terms are governed by our <Link to="/shipping-policy" className="font-bold text-black underline">Shipping Policy</Link>, <Link to="/how-it-works" className="font-bold text-black underline">How selling works</Link>, and <Link to="/refund-policy" className="font-bold text-black underline">Refund Policy</Link>.</p>
           </section>
 
           {/* Kept in step with the server: one code per order, a fixed rupee

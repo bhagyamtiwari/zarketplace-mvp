@@ -71,8 +71,8 @@ export function ConditionBars({
           read out one at a time as four meaningless rectangles. */}
       <span
         role="img"
-        aria-label={`Condition: ${tier.name}, ${tier.bars} out of 4`}
-        title={`${tier.name}: ${tier.desc}`}
+        aria-label={`Condition: ${tier.label}, ${tier.bars} out of 4`}
+        title={`${tier.label}: ${tier.desc}`}
         className={cn('inline-flex items-end', gap)}
       >
         {[0, 1, 2, 3].map((i) => (
@@ -94,7 +94,7 @@ export function ConditionBars({
           />
         ))}
       </span>
-      {showLabel && <span>{tier.name}</span>}
+      {showLabel && <span>{tier.label}</span>}
     </span>
   );
 }

@@ -37,7 +37,7 @@ export function RefundPolicy() {
 
           <section className="flex flex-col gap-4">
             <h2 className="text-xl font-black uppercase tracking-tight text-black">Timeline</h2>
-            <p>Pre-shipment cancellations are refunded within 5-7 business days of the cancellation request. Exception claims (misrepresented, damaged, or wrong item) are refunded within 5-7 business days of our support team approving the claim, which itself happens within 48 hours of you submitting your order number and photos.</p>
+            <p>Pre-shipment cancellations are refunded within 5-7 business days of the cancellation request. A claim that an item was misrepresented, damaged or the wrong one is refunded within 5-7 business days of our support team approving it, which itself happens within 48 hours of you submitting your order number and photos.</p>
           </section>
 
           <section className="flex flex-col gap-4">

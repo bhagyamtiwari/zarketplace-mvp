@@ -9,6 +9,7 @@ import { paymentConflictBuyer } from "./payment-conflict-buyer.ts";
 import { orderCancelledBuyer } from "./order-cancelled-buyer.ts";
 import { orderRefundedBuyer } from "./order-refunded-buyer.ts";
 import { orderDeliveredBuyer } from "./order-delivered-buyer.ts";
+import { supportAck } from "./support-ack.ts";
 import { custom } from "./custom.ts";
 
 type TemplateFn = (ctx: EmailContext) => EmailContent;
@@ -22,6 +23,7 @@ const TEMPLATES: Record<string, TemplateFn> = {
   order_cancelled_buyer: orderCancelledBuyer,
   order_refunded_buyer: orderRefundedBuyer,
   order_delivered_buyer: orderDeliveredBuyer,
+  support_ack: supportAck,
   custom: custom,
 };
 

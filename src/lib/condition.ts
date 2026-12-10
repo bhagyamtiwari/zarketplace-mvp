@@ -3,7 +3,19 @@
 // same label/description wherever it's shown.
 
 export interface ConditionOption {
+  /**
+   * The stored value. This is what sits in `listings.condition` and in the
+   * offer log, what the filter column puts in the query string, and what the
+   * grade-phrase map in descriptionOverlap keys on. It is an identifier, not
+   * copy: renaming one means migrating rows and rewriting an audit trail, so
+   * `label` exists to change what a reader sees without touching any of that.
+   */
   name: string;
+  /**
+   * What a person is shown. The same as `name` for three of the four tiers;
+   * the bottom one is the exception and the reason this field exists.
+   */
+  label: string;
   /** Grade out of four, shown alongside the name so the tiers rank at a glance. */
   grade: string;
   /** How many of the four bars are filled. Pristine 4, Worn 1. */
@@ -22,11 +34,19 @@ export interface ConditionOption {
 // at the bottom of the scale is not a finer shelf label, it is the specific
 // damage, and the form already requires that in writing and in a close-up
 // photograph before a flawed item can be submitted.
+//
+// The bottom tier is shown as "Well worn" and stored as "Worn". Pristine,
+// Great and Good are all words for how good something is; "Worn" was the only
+// one that read as a verdict on the garment rather than a kind of garment you
+// might want, and it sits under a single bar, which says the same thing
+// twice. A resale shelf has nothing wrong with its bottom tier: that is where
+// the price is, and the specific wear is written out and photographed on the
+// item's own page. "Well worn" is the same fact without the judgement.
 export const CONDITIONS: ConditionOption[] = [
-  { name: 'Pristine', grade: '4/4', bars: 4, desc: 'Like new. Never worn, or worn once, with no visible wear.' },
-  { name: 'Great',    grade: '3/4', bars: 3, desc: 'Lightly worn, well kept. No flaws. Ready to wear.' },
-  { name: 'Good',     grade: '2/4', bars: 2, desc: 'Used, with light fading or small marks. Solid shape, plenty of life left.' },
-  { name: 'Worn',     grade: '1/4', bars: 1, desc: 'Clear wear: fading, marks, loose threads or damage, shown in the listing.' },
+  { name: 'Pristine', label: 'Pristine',  grade: '4/4', bars: 4, desc: 'Like new. Never worn, or worn once, with no visible wear.' },
+  { name: 'Great',    label: 'Great',     grade: '3/4', bars: 3, desc: 'Lightly worn, well kept. No flaws. Ready to wear.' },
+  { name: 'Good',     label: 'Good',      grade: '2/4', bars: 2, desc: 'Used, with light fading or small marks. Solid shape, plenty of life left.' },
+  { name: 'Worn',     label: 'Well worn', grade: '1/4', bars: 1, desc: 'Clear wear: fading, marks, loose threads or damage, shown in the listing.' },
 ];
 
 /**

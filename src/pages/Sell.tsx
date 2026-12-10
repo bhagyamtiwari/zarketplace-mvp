@@ -2048,7 +2048,7 @@ function ConditionStep({
                     all but invisible on black and their order inverts. */}
                 <span className="flex items-center gap-2 text-[15px] font-bold">
                   <ConditionBars condition={c.name} size="md" onDark={chosen} />
-                  {c.name}
+                  {c.label}
                   <span className="text-sm font-normal">{c.grade}</span>
                 </span>
                 <span className="text-sm leading-relaxed">{c.desc}</span>

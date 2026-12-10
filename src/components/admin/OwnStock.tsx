@@ -199,7 +199,7 @@ export function OwnStock() {
             </select>
           </Field>
           <Field label="Condition">
-            <select value={f.condition} onChange={set('condition')} className={INPUT}>{CONDITIONS.map((c) => <option key={c.name}>{c.name}</option>)}</select>
+            <select value={f.condition} onChange={set('condition')} className={INPUT}>{CONDITIONS.map((c) => <option key={c.name} value={c.name}>{c.label}</option>)}</select>
           </Field>
         </div>
 
