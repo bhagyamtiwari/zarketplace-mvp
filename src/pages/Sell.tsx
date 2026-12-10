@@ -1285,12 +1285,18 @@ function WhatWeBuy() {
 const PHOTOROOM_URL = 'https://www.photoroom.com/tools/background-remover';
 
 const PHOTO_EXAMPLES: Array<{ src: string; caption: string; good: boolean }> = [
+  // Good, the four ways it goes wrong, good. A garment at a time: the grey
+  // jacket right and then twice wrong, then the cream hoodie twice wrong and
+  // then right. Grouping both good ones together read as a gallery of two
+  // nice photographs followed by a telling-off; this way each garment is
+  // shot well and badly in front of you, and the row opens and closes on
+  // what we actually want.
   { src: '/seller-photos/photo-good-m.jpg', caption: 'Lay it flat in daylight.', good: true },
-  { src: '/seller-photos/photo-good-w.jpg', caption: 'Plain background, whole item.', good: true },
   { src: '/seller-photos/photo-bad-clutter-m.jpg', caption: 'Not crumpled in dim light.', good: false },
-  { src: '/seller-photos/photo-bad-bed-w.jpg', caption: 'Not among other things.', good: false },
   { src: '/seller-photos/photo-bad-selfie-m.jpg', caption: 'Not a mirror selfie.', good: false },
+  { src: '/seller-photos/photo-bad-bed-w.jpg', caption: 'Not among other things.', good: false },
   { src: '/seller-photos/photo-bad-selfie-w.jpg', caption: 'Not worn, not in a mirror.', good: false },
+  { src: '/seller-photos/photo-good-w.jpg', caption: 'Plain background, whole item.', good: true },
 ];
 
 // "We will ask again", not "we will reject you". MODEL.md section 9 rejects
@@ -1565,7 +1571,7 @@ function PhotosStep({ photos, onAdd, onDropFiles, onRemove, onUseOriginal, onMov
           <button
             type="button"
             onClick={onUnderstood}
-            className={cn(ui.btnPrimary, 'press-wide self-start')}
+            className={cn(ui.btnPrimary, 'press-wide self-center')}
           >
             Yes, I understand
           </button>

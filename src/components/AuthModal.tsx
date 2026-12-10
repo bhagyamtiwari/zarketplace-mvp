@@ -77,8 +77,10 @@ export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signI
   }, [onClose, onSuccess, redirectTo, navigate]);
 
   const [mode, setMode] = React.useState<Mode>(signInOnly ? 'password' : 'phone');
-  const [firstName, setFirstName] = React.useState('');
-  const [lastName, setLastName] = React.useState('');
+  // One field. Two boxes made a vendor decide which half of their name is
+  // the surname, which a mononym has no answer to, and the column this ends
+  // up in has always been a single full_name.
+  const [fullName, setFullName] = React.useState('');
   const [email, setEmail] = React.useState('');
   const [password, setPassword] = React.useState('');
   const [loading, setLoading] = React.useState(false);
@@ -87,8 +89,7 @@ export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signI
 
   React.useEffect(() => {
     if (!open) {
-      setFirstName('');
-      setLastName('');
+      setFullName('');
       setEmail('');
       setPassword('');
       setError(null);
@@ -153,10 +154,9 @@ export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signI
   }, [succeed, reduced]);
 
   const saveDetails = React.useCallback(async () => {
-    const first = firstName.trim().replace(/\s+/g, ' ');
-    const last = lastName.trim().replace(/\s+/g, ' ');
+    const name = fullName.trim().replace(/\s+/g, ' ');
     const trimmedEmail = email.trim().toLowerCase();
-    if (!first || !last) { setError('Enter your first name and surname.'); return; }
+    if (!name) { setError('Enter your name.'); return; }
     if (!trimmedEmail) { setError('Enter your email address.'); return; }
     if (!EMAIL_RE.test(trimmedEmail)) { setError('That email does not look right.'); return; }
     setLoading(true);
@@ -168,7 +168,7 @@ export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signI
       const { error: err } = await supabase
         .from('profiles')
         .update({
-          full_name: `${first} ${last}`,
+          full_name: name,
           email: trimmedEmail,
         })
         .eq('id', id);
@@ -181,8 +181,9 @@ export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signI
         );
         return;
       }
+      // first_name is still written: the greeting in the header reads it.
       const { error: metaErr } = await supabase.auth.updateUser({
-        data: { first_name: first, last_name: last, full_name: `${first} ${last}` },
+        data: { full_name: name, first_name: name.split(' ')[0] },
       });
       if (metaErr) mlog.warn('name metadata update failed', metaErr);
       await refreshProfile();
@@ -190,7 +191,7 @@ export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signI
     } finally {
       setLoading(false);
     }
-  }, [firstName, lastName, email, refreshProfile, succeed]);
+  }, [fullName, email, refreshProfile, succeed]);
 
   const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -308,37 +309,20 @@ export function AuthModal({ open, onClose, message, redirectTo, onSuccess, signI
           className="flex flex-col gap-6 overflow-y-auto px-8 pt-10 pb-8"
         >
           {headingBlock}
-          <div className="grid grid-cols-2 gap-4">
-            <div className="flex min-w-0 flex-col gap-1">
-              <label htmlFor="details-first" className="text-[11px] font-black uppercase tracking-widest">First name</label>
-              <div className="flex items-center border-b border-black/10 transition-colors focus-within:border-black">
-                <input
-                  id="details-first"
-                  autoFocus
-                  required
-                  value={firstName}
-                  onChange={(e) => setFirstName(e.target.value)}
-                  placeholder="Aditya"
-                  autoComplete="given-name"
-                  autoCapitalize="words"
-                  className="min-w-0 flex-1 py-2.5 text-sm font-bold focus:outline-none placeholder:font-normal placeholder:text-black/40"
-                />
-              </div>
-            </div>
-            <div className="flex min-w-0 flex-col gap-1">
-              <label htmlFor="details-last" className="text-[11px] font-black uppercase tracking-widest">Surname</label>
-              <div className="flex items-center border-b border-black/10 transition-colors focus-within:border-black">
-                <input
-                  id="details-last"
-                  required
-                  value={lastName}
-                  onChange={(e) => setLastName(e.target.value)}
-                  placeholder="Kumar"
-                  autoComplete="family-name"
-                  autoCapitalize="words"
-                  className="min-w-0 flex-1 py-2.5 text-sm font-bold focus:outline-none placeholder:font-normal placeholder:text-black/40"
-                />
-              </div>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="details-name" className="text-[11px] font-black uppercase tracking-widest">Full name</label>
+            <div className="flex items-center border-b border-black/10 transition-colors focus-within:border-black">
+              <input
+                id="details-name"
+                autoFocus
+                required
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="Aditya Kumar"
+                autoComplete="name"
+                autoCapitalize="words"
+                className="min-w-0 flex-1 py-2.5 text-sm font-bold focus:outline-none placeholder:font-normal placeholder:text-black/40"
+              />
             </div>
           </div>
           <div className="flex flex-col gap-1">

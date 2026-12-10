@@ -421,6 +421,11 @@ function AccountMenu({ offerIds }: { offerIds: string[] }) {
               </span>
             </Link>
           )}
+          {/* Every row the same height, sign out among them, and the panel's
+              own padding the only thing that is not py-3. The links used to
+              sit in a py-2 box with sign out outside it, so the rule had 8px
+              above it and 12px below and the list read as two lists that had
+              not been lined up. */}
           <div className="flex flex-col py-2">
             {ACCOUNT_LINKS.map((l) => (
               <Link key={l.to} role="menuitem" to={l.to}
@@ -431,17 +436,17 @@ function AccountMenu({ offerIds }: { offerIds: string[] }) {
                 )}
               </Link>
             ))}
+            <button
+              type="button"
+              role="menuitem"
+              /* Navigate first: signing out underneath a page that needs auth
+                 renders its sign-in form for a frame before the route changes. */
+              onClick={async () => { setOpen(false); navigate('/'); await signOut(); }}
+              className="mt-2 w-full border-t border-black/10 px-5 pb-3 pt-5 text-left text-sm hover:bg-zinc-100"
+            >
+              Sign out
+            </button>
           </div>
-          <button
-            type="button"
-            role="menuitem"
-            /* Navigate first: signing out underneath a page that needs auth
-               renders its sign-in form for a frame before the route changes. */
-            onClick={async () => { setOpen(false); navigate('/'); await signOut(); }}
-            className="w-full border-t border-black/10 px-5 py-3 text-left text-sm hover:bg-zinc-100"
-          >
-            Sign out
-          </button>
       </div>
     </div>
   );
