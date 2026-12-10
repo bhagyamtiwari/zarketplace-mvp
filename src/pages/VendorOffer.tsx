@@ -37,6 +37,7 @@ import {
 } from '../lib/acquisition';
 
 import { ErrorText } from '../components/ErrorText';
+import { RichTextArea } from '../components/RichTextArea';
 const CONTACT_EMAIL = 'contact@zarketplace.com';
 const WHATSAPP_URL = 'https://wa.me/918505927538';
 
@@ -1004,13 +1005,15 @@ function ImprovePanel({ listingId, submitting, onResubmit }: {
         <label htmlFor={`${uid}-description`} className={ui.label}>
           Description
         </label>
-        <textarea
+        {/* The same editor as the Sell form. A vendor who formatted their
+            description and is asked to improve it must not be handed back a
+            plain box with ## in it. */}
+        <RichTextArea
           id={`${uid}-description`}
           value={description}
-          onChange={(e) => setDescription(e.target.value)}
+          onChange={setDescription}
           rows={5}
           placeholder="Fit, material, how it runs, anything a photo cannot show."
-          className="w-full border border-black/20 bg-white p-4 text-sm leading-relaxed placeholder:text-black/35 focus:border-black focus:outline-none"
         />
       </div>
 
