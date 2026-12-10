@@ -5,14 +5,24 @@
 // only thing that gets you in; there is no path here that takes a recipient
 // from the caller.
 //
-// The recipient is resolved from the vendors table using the notification's
-// vendor_id. A caller cannot name an address, cannot select which vendor gets
-// which message, and cannot supply body content: the payload was written by a
-// SECURITY DEFINER enqueuer and the template renders from that alone.
+// The recipient is resolved here from the notification's vendor_id, against
+// vendors.email and then profiles.email. A caller cannot name an address,
+// cannot select which vendor gets which message, and cannot supply body
+// content: the payload was written by a SECURITY DEFINER enqueuer and the
+// template renders from that alone.
+//
+// Both columns are read because they had drifted. ensure_vendor_row copies
+// auth.users.email, which is null for a phone signup, while the selling flow
+// writes the address a phone-first vendor types into profiles.email. So every
+// phone-first vendor had a blank vendors.email and a perfectly good address
+// one table over that nothing looked at. The migration alongside this fills
+// vendors.email and keeps it filled; the fallback is here so a vendor is
+// reached even if that ever drifts again.
 
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { renderVendorEmail } from "./templates.ts";
+import { resolveOutcome } from "./outcome.ts";
 import { htmlToText } from "../_shared/plainText.ts";
 import { REPLY_TO } from "../_shared/email.ts";
 
@@ -81,13 +91,14 @@ serve(async (req) => {
     for (const l of listings ?? []) covers.set(String(l.id), coverImage(l));
   }
 
-  let sent = 0, failed = 0;
+  let sent = 0, failed = 0, waiting = 0;
 
   for (const row of rows ?? []) {
     // Recipient comes from here and nowhere else.
-    const { data: vendor } = await db
-      .from("vendors").select("email").eq("id", row.vendor_id).single();
-    const to = vendor?.email;
+    const [{ data: vendor }, { data: profile }] = await Promise.all([
+      db.from("vendors").select("email").eq("id", row.vendor_id).maybeSingle(),
+      db.from("profiles").select("email").eq("id", row.vendor_id).maybeSingle(),
+    ]);
 
     const payload = {
       ...(row.payload as Record<string, unknown>),
@@ -96,14 +107,33 @@ serve(async (req) => {
     };
     const email = renderVendorEmail(row.kind, payload, SITE);
 
-    if (!to || !email) {
+    const outcome = resolveOutcome({
+      vendorEmail: vendor?.email,
+      profileEmail: profile?.email,
+      hasTemplate: !!email,
+      kind: row.kind,
+    });
+
+    // Not a failure: there is nowhere to send it yet. Left queued and the
+    // attempt is not spent, so it goes out the moment an address appears
+    // rather than dying four runs later, eight minutes after it arrived.
+    if (outcome.action === "wait") {
+      await db.from("vendor_notifications")
+        .update({ last_error: outcome.reason })
+        .eq("id", row.id);
+      waiting++;
+      continue;
+    }
+
+    if (outcome.action === "abandon") {
       await db.from("vendor_notifications").update({
-        status: "failed", attempts: row.attempts + 1,
-        last_error: !to ? "No email on file for this vendor" : `No template for ${row.kind}`,
+        status: "failed", attempts: row.attempts + 1, last_error: outcome.reason,
       }).eq("id", row.id);
       failed++;
       continue;
     }
+
+    const to = outcome.to;
 
     try {
       if (!RESEND_API_KEY) throw new Error("RESEND_API_KEY not configured");
@@ -114,7 +144,7 @@ serve(async (req) => {
           Authorization: `Bearer ${RESEND_API_KEY}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ from: EMAIL_FROM, reply_to: REPLY_TO, to, subject: email.subject, html: email.html, text: htmlToText(email.html) }),
+        body: JSON.stringify({ from: EMAIL_FROM, reply_to: REPLY_TO, to, subject: email!.subject, html: email!.html, text: htmlToText(email!.html) }),
       });
 
       if (!res.ok) throw new Error(`Resend ${res.status}: ${await res.text()}`);
@@ -136,7 +166,7 @@ serve(async (req) => {
     }
   }
 
-  return new Response(JSON.stringify({ ok: true, sent, failed, considered: rows?.length ?? 0 }), {
+  return new Response(JSON.stringify({ ok: true, sent, failed, waiting, considered: rows?.length ?? 0 }), {
     headers: { "Content-Type": "application/json" },
   });
 });
