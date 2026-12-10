@@ -496,6 +496,7 @@ export function Marketplace() {
     + brands.length + sizes.length + conditions.length + (minPrice !== null || maxPrice !== null ? 1 : 0);
   const clearAll = () => setSearchParams({}, { replace: true });
 
+
   // Everything chosen, as removable chips above the grid.
   const chips: Array<{ label: string; remove: () => void }> = [
     ...(quick === 'verified' ? [{ label: 'Instant Ship', remove: () => setParam('q', null) }] : []),
@@ -523,6 +524,27 @@ export function Marketplace() {
     for (const r of facetRows) if (r.category) m.set(r.category, (m.get(r.category) ?? 0) + 1);
     return m;
   }, [facetRows]);
+  // Shelves are what the feed is until the reader narrows it. The moment any
+  // filter, search or sort is on, they have told us what they want and the
+  // answer is all of it in one grid, not eight of each kind: a shelf is a way
+  // of browsing, and once you are looking for something it is in the way.
+  // ?view=all is the same escape hatch for someone who simply wants the lot.
+  const viewAll = searchParams.get('view') === 'all';
+  const shelvesActive = !viewAll
+    && !category && !gender && !quick && !searchQuery && sortBy === 'relevance'
+    && brands.length === 0 && sizes.length === 0 && conditions.length === 0
+    && minPrice === null && maxPrice === null;
+  // Only categories the shelf actually carries, so no empty rows. Until the
+  // facet counts land we ask for all of them and drop whatever comes back
+  // empty, which is one render rather than a wait.
+  const shelfCategories = React.useMemo(
+    () => (facetRows.length === 0
+      ? PRODUCT_TYPES
+      : PRODUCT_TYPES.filter((c) => (allCategoryCounts.get(c) ?? 0) > 0)),
+    [facetRows.length, allCategoryCounts],
+  );
+  const { shelves, state: shelfState } = useCategoryShelves(shelvesActive, shelfCategories);
+
   const genderCounts = countBy('gender', (r) => r.gender);
   const genderCount = (g: string) => g === 'Unisex'
     ? genderCounts.get('Unisex') ?? 0
@@ -746,7 +768,68 @@ export function Marketplace() {
               )}
             </div>
           )}
-          {state === 'error' && listings.length === 0 ? (
+          {shelvesActive ? (
+            shelfState === 'loading' && shelves.length === 0 ? (
+              <div className="flex flex-col gap-14">
+                {Array.from({ length: 3 }).map((_, s) => (
+                  <div key={s} className="flex flex-col gap-4">
+                    <div className="h-3.5 w-28 animate-pulse bg-zinc-100" />
+                    <div className="flex gap-4 overflow-hidden">
+                      {Array.from({ length: 6 }).map((_, i) => (
+                        <div
+                          key={i}
+                          className="aspect-[3/4] shrink-0 basis-[62%] animate-pulse border border-black/5 bg-zinc-50 min-[420px]:basis-[44%] sm:basis-[36%] md:basis-[29%] lg:basis-[23%] xl:basis-[19%]"
+                        />
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : shelves.length === 0 ? (
+              <EmptyState
+                detail="Every piece here is one we sourced, checked, and dispatched ourselves, so the shelf fills one item at a time. Sell us something and it could be the next one."
+                action={
+                  <Link to="/sell" className="press bg-black px-8 py-3 text-[10px] font-black uppercase tracking-[0.3em] text-white">
+                    Sell us something
+                  </Link>
+                }
+              >
+                We&apos;re buying stock right now
+              </EmptyState>
+            ) : (
+              /* One arrival for the whole set of shelves, like the grid: the
+                 rows are one thing landing, not six things queueing up. */
+              <motion.div
+                initial={fadeRise.initial}
+                animate={fadeRise.animate}
+                transition={fadeRise.transition}
+                className="flex flex-col gap-14"
+              >
+                {shelves.map((s, i) => (
+                  <Shelf
+                    key={s.category}
+                    title={s.category}
+                    items={s.items}
+                    seeAllTo={`/browse?category=${encodeURIComponent(s.category)}`}
+                    /* Only the first shelf's leading cards are worth
+                       preloading: they are the ones above the fold. */
+                    priority={i === 0}
+                  />
+                ))}
+                {/* The way out of the shelves, for someone who does not want
+                    to be shown eight of anything. It is the same grid the
+                    filters lead to, so nothing new has to be learned. */}
+                <div className="flex justify-center pt-2">
+                  <Link
+                    to="/browse?view=all"
+                    className="press border border-black px-10 py-4 text-[11px] font-black uppercase tracking-[0.3em] transition-colors hover:bg-black hover:text-white"
+                  >
+                    Browse everything
+                  </Link>
+                </div>
+              </motion.div>
+            )
+          ) : state === 'error' && listings.length === 0 ? (
             /* A failed fetch must never look like an empty catalogue. */
             <div className="border border-black/10 p-8 flex flex-col items-start gap-4">
               <p className="text-sm font-bold">
@@ -969,6 +1052,192 @@ export function Marketplace() {
 // the 1089px grid a 1440 screen leaves, and scales from there. Two stays
 // hard-coded below sm: one card per row on a phone is a catalogue you scroll
 // forever.
+/** How many pieces sit on one shelf before you have to open the category. */
+const SHELF_SIZE = 8;
+
+interface ShelfData { category: string; items: Listing[] }
+
+/**
+ * The default feed, as shelves: one row per category, eight pieces on it,
+ * swiped sideways, and the rows stack down the page.
+ *
+ * A single grid of everything asks the reader to do the sorting. Eight of one
+ * kind, labelled, then eight of the next, lets someone who came for shoes
+ * find shoes without touching a filter, and someone who came for nothing in
+ * particular see the width of the shelf in one screen instead of the first
+ * twenty-four pieces of whatever ranked highest.
+ *
+ * One request per category rather than one big one sliced up here: a
+ * category with four items should show its four, not lose them because the
+ * first hundred rows happened to be tops. They go out together, so it is one
+ * round trip's worth of waiting.
+ */
+function useCategoryShelves(active: boolean, categories: string[]) {
+  const [shelves, setShelves] = React.useState<ShelfData[]>([]);
+  const [state, setState] = React.useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  // Depend on the names, not the array: the list is rebuilt every render.
+  const key = categories.join('|');
+
+  React.useEffect(() => {
+    if (!active || categories.length === 0) return;
+    let cancelled = false;
+    const t = mlog.time('fetchShelves');
+    setShelves((prev) => { if (prev.length === 0) setState('loading'); return prev; });
+
+    (async () => {
+      try {
+        const rows = await Promise.all(
+          categories.map(async (c) => {
+            const { data, error } = await supabasePublic
+              .from('public_listings')
+              .select(GRID_COLUMNS)
+              .eq('status', 'approved')
+              .eq('category', c)
+              .or('is_sold.is.null,is_sold.eq.false')
+              // Same order as the grid, so a piece near the front of the
+              // shelf is near the front of the category when you open it.
+              .order('relevance_score', { ascending: false, nullsFirst: false })
+              .order('id', { ascending: false })
+              .limit(SHELF_SIZE);
+            if (error) throw error;
+            return { category: c, items: ((data ?? []) as unknown) as Listing[] };
+          }),
+        );
+        if (cancelled) return;
+        t.end({ shelves: rows.length });
+        let filled = rows.filter((r) => r.items.length > 0);
+        // Same dev-only fallback the grid has, so an empty catalogue or a
+        // sandbox with no network still has a feed worth looking at. Compiled
+        // out of a production build entirely.
+        if (import.meta.env.DEV && filled.length === 0) {
+          const { devListings } = await import('../lib/devListings');
+          if (cancelled) return;
+          filled = categories
+            .map((c) => ({ category: c, items: devListings.filter((l) => l.category === c).slice(0, SHELF_SIZE) as Listing[] }))
+            .filter((r) => r.items.length > 0);
+        }
+        setShelves(filled);
+        setState('ready');
+      } catch (err) {
+        if (cancelled) return;
+        mlog.warn('fetchShelves failed', err);
+        if (import.meta.env.DEV) {
+          const { devListings } = await import('../lib/devListings');
+          if (cancelled) return;
+          setShelves(categories
+            .map((c) => ({ category: c, items: devListings.filter((l) => l.category === c).slice(0, SHELF_SIZE) as Listing[] }))
+            .filter((r) => r.items.length > 0));
+          setState('ready');
+          return;
+        }
+        setState('error');
+      }
+    })();
+    return () => { cancelled = true; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, key]);
+
+  return { shelves, state };
+}
+
+/**
+ * One shelf: a heading, a row that scrolls sideways, and a way into the rest
+ * of the category.
+ *
+ * The rail is a real scroller, not a carousel that moves on a timer. It snaps
+ * so a swipe lands on a card rather than between two, and the arrows are the
+ * computer's version of the swipe, shown only where there is a pointer to use
+ * them with. They disable at each end instead of wrapping around: a shelf of
+ * eight that loops has no end, and no way to tell you that you have seen it.
+ */
+const Shelf: React.FC<{
+  title: string; items: Listing[]; seeAllTo: string; priority: boolean;
+}> = ({ title, items, seeAllTo, priority }) => {
+  const rail = React.useRef<HTMLDivElement>(null);
+  const [atStart, setAtStart] = React.useState(true);
+  const [atEnd, setAtEnd] = React.useState(false);
+
+  const measure = React.useCallback(() => {
+    const el = rail.current;
+    if (!el) return;
+    setAtStart(el.scrollLeft <= 8);
+    setAtEnd(el.scrollLeft + el.clientWidth >= el.scrollWidth - 8);
+  }, []);
+
+  React.useEffect(() => {
+    measure();
+    const el = rail.current;
+    if (!el) return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [measure, items.length]);
+
+  const nudge = (dir: 1 | -1) => {
+    const el = rail.current;
+    if (!el) return;
+    // Just under a full width, so the card at the edge stays on screen and
+    // you keep your place rather than being teleported a screen along.
+    el.scrollBy({ left: dir * Math.round(el.clientWidth * 0.85), behavior: 'smooth' });
+  };
+
+  return (
+    <section className="flex flex-col gap-4" aria-label={title}>
+      <div className="flex items-end justify-between gap-4">
+        <h2 className="text-sm font-black uppercase tracking-[0.2em]">{title}</h2>
+        <div className="flex items-center gap-1">
+          <Link
+            to={seeAllTo}
+            className="min-h-[36px] flex items-center text-xs font-bold underline underline-offset-4 hover:no-underline"
+          >
+            See all
+          </Link>
+          {/* Pointer only. On a phone the swipe is the control, and two
+              buttons beside it are two things to miss. */}
+          <div className="hidden lg:flex items-center gap-1 pl-2">
+            <ShelfArrow dir={-1} disabled={atStart} onClick={() => nudge(-1)} label={`Scroll ${title} back`} />
+            <ShelfArrow dir={1} disabled={atEnd} onClick={() => nudge(1)} label={`Scroll ${title} forward`} />
+          </div>
+        </div>
+      </div>
+
+      <div
+        ref={rail}
+        onScroll={measure}
+        className="scrollbar-hide -mx-1 flex snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain scroll-smooth px-1 pb-1"
+      >
+        {items.map((listing, i) => (
+          <div
+            key={listing.id}
+            className="shrink-0 snap-start basis-[62%] min-[420px]:basis-[44%] sm:basis-[36%] md:basis-[29%] lg:basis-[23%] xl:basis-[19%]"
+          >
+            <ListingCard listing={listing} priority={priority && i < 2} />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+};
+
+function ShelfArrow({ dir, disabled, onClick, label }: {
+  dir: 1 | -1; disabled: boolean; onClick: () => void; label: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      className={cn(
+        'flex h-9 w-9 items-center justify-center border border-black/15 transition-colors',
+        disabled ? 'cursor-not-allowed opacity-25' : 'hover:border-black hover:bg-black hover:text-white',
+      )}
+    >
+      <ChevronDown className={cn('h-4 w-4', dir === 1 ? '-rotate-90' : 'rotate-90')} />
+    </button>
+  );
+}
+
 function FeedGrid({ children }: { children: React.ReactNode }) {
   return (
     <div className="grid grid-cols-2 sm:[grid-template-columns:repeat(auto-fill,minmax(240px,1fr))] gap-x-4 gap-y-10">
