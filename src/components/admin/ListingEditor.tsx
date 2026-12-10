@@ -20,6 +20,7 @@ import { findOverlaps } from '../../lib/descriptionOverlap';
 import { CATEGORY_SIZES } from '../../lib/sizes';
 import { writeAudit } from '../../lib/adminAudit';
 import { useAuth } from '../../lib/auth';
+import { RichTextArea } from '../RichTextArea';
 
 // More than a vendor may send: an operator may add our own shots.
 const MAX_PHOTOS = 10;
@@ -278,7 +279,9 @@ export function ListingEditor({ listing, onCancel, onSaved }: {
         </label>
         <label className="flex flex-col gap-1.5 sm:col-span-2">
           <span className={LABEL}>Description</span>
-          <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={5} className={INPUT} />
+          {/* Same editor the vendor wrote it in, so an operator edits what
+              they will see rather than the markers underneath it. */}
+          <RichTextArea id="admin-description" value={description} onChange={setDescription} rows={5} />
           {/* A warning, not a block. Twenty-four listings already carry a
                   contradiction, and an admin fixing a price should not be held
                   up by prose somebody else wrote. On the Sell form, where the
