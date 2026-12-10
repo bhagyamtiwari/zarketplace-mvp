@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { usePageMeta, META } from '../lib/pageMeta';
 import { LEGAL_NAME, GSTIN, ADDRESS_ONE_LINE } from '../lib/business';
-import { cn } from '../lib/utils';
+import { DetailList } from '../components/DetailList';
 
 export function GrievanceOfficer() {
   usePageMeta(META.grievance);
@@ -29,14 +29,12 @@ export function GrievanceOfficer() {
             it up. This page exists so you always know who is accountable.
           </p>
 
-          {/* The same ruled table as the company details on Terms: black
-              hairlines on white, label over value, so the two pages state
-              their facts in one form. Rule 4(5) of the Consumer Protection
-              (E-Commerce) Rules 2020 asks for a name, designation, email and
-              phone number, so the designation stays, beside the name rather
-              than on a line of its own. */}
-          <dl className="not-prose grid grid-cols-1 gap-px overflow-hidden border border-black bg-black sm:grid-cols-2">
-            {[
+          {/* Rule 4(5) of the Consumer Protection (E-Commerce) Rules 2020
+              asks for a name, designation, email and phone number. Same mark
+              as the company details on Terms, so the two pages state their
+              facts in one form. */}
+          <DetailList
+            items={[
               { term: 'Grievance Officer', value: 'Bhagyam Tiwari' },
               { term: 'Company', value: LEGAL_NAME },
               {
@@ -52,18 +50,10 @@ export function GrievanceOfficer() {
                   </>
                 ),
               },
-              { term: 'GSTIN', value: GSTIN, mono: true },
-              { term: 'Office address', value: ADDRESS_ONE_LINE, wide: true },
-            ].map(({ term, value, mono, wide }) => (
-              <div
-                key={term}
-                className={cn('flex flex-col gap-1.5 bg-white px-5 py-4', wide && 'sm:col-span-2')}
-              >
-                <dt className="text-[10px] font-black uppercase tracking-[0.2em] text-black">{term}</dt>
-                <dd className={cn('text-sm leading-relaxed text-black', mono && 'tabular-nums tracking-wide')}>{value}</dd>
-              </div>
-            ))}
-          </dl>
+              { term: 'GSTIN', value: GSTIN, code: true },
+              { term: 'Office address', value: ADDRESS_ONE_LINE },
+            ]}
+          />
 
           <div className="flex flex-col gap-3">
             <h2 className="text-xl font-black uppercase tracking-tight">What happens when you write</h2>
