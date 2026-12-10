@@ -16,7 +16,7 @@ const KINDS = [
   "label_issued", "ship_by_reminder", "received_at_hub", "accepted",
   "payout_sent", "refused", "abandonment_30", "abandonment_7",
   "vendor_cancelled", "possession_check", "listing_expired",
-  "delisted_no_response", "reoffer_made",
+  "delisted_no_response", "reoffer_made", "pan_needed",
 ];
 
 // The offer amount reaches a vendor on the offer page and nowhere else, so
@@ -27,7 +27,7 @@ const KINDS = [
 // number is on Your items for anyone who wants it.
 const KINDS_WITHOUT_THE_AMOUNT = [
   "offer_made", "item_submitted", "possession_check", "listing_expired",
-  "delisted_no_response", "reoffer_made", "item_sold",
+  "delisted_no_response", "reoffer_made", "item_sold", "pan_needed",
 ];
 
 // Every field a vendor must never receive, stuffed into the payload under both

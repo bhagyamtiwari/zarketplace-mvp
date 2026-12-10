@@ -42,6 +42,7 @@ import {
 import { Loading } from '../components/Loading';
 
 import { ErrorText } from '../components/ErrorText';
+import { panOutstanding, type PanStanding } from '../lib/pan';
 const splog = log('seller');
 
 export type PortalTab = 'listings' | 'tools';
@@ -817,12 +818,40 @@ const FILTERS: Array<{ key: 'all' | PayoutGroup; label: string }> = [
 const GROUP_ORDER: PayoutGroup[] = ['offers', 'on_its_way', 'on_sale', 'paid', 'reviewing', 'ended'];
 
 /**
- * The UPI ID a payout goes to, and the way to Profile to set or change it.
- * Loud when there is nothing on file, because an accepted offer with no UPI
- * on it is a payout we cannot make.
+ * Whether we have asked this vendor for a PAN and are still waiting. Its own
+ * small read of the vendor record, because nothing else on this page wants
+ * it. The threshold that decides it lives in the database; see src/lib/pan.ts.
+ */
+function usePanStanding(): PanStanding | null {
+  const { user } = useAuth();
+  const [standing, setStanding] = React.useState<PanStanding | null>(null);
+  React.useEffect(() => {
+    if (!user) { setStanding(null); return; }
+    let cancelled = false;
+    supabase.from('vendors').select('pan, pan_required_at').eq('id', user.id).maybeSingle()
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        // A failure here must not make a missing PAN look like a present one,
+        // but it also must not invent an alarm. Leave the block quiet.
+        if (error) { splog.warn('pan standing', error); return; }
+        setStanding((data as PanStanding) ?? null);
+      });
+    return () => { cancelled = true; };
+  }, [user]);
+  return standing;
+}
+
+/**
+ * Everything a payout waits on, in one line, with the way to Profile to fix
+ * it. Loud when something is missing, because an accepted offer we cannot pay
+ * out on is worse than no offer at all. Two things can be missing: the UPI ID
+ * the money goes to, and, once the year's payouts pass the line, a PAN. The
+ * UPI ID comes first because without it there is nowhere to send anything.
  */
 function PayoutDestination({ upi, locked }: { upi: string | null; locked: boolean }) {
-  const missing = !upi;
+  const needsPan = panOutstanding(usePanStanding());
+  const needsUpi = !upi;
+  const missing = needsUpi || needsPan;
   return (
     <Link
       to="/account/profile"
@@ -834,13 +863,15 @@ function PayoutDestination({ upi, locked }: { upi: string | null; locked: boolea
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="text-[11px] font-black uppercase tracking-[0.2em] text-black/50">Payout details</span>
         <span className="truncate text-sm">
-          {missing
+          {needsUpi
             ? 'No UPI ID on file. We need one before we can pay you.'
-            : <>Payouts go to <span className="font-bold">{upi}</span></>}
+            : needsPan
+              ? 'We need your PAN before your next payout.'
+              : <>Payouts go to <span className="font-bold">{upi}</span></>}
         </span>
       </span>
       <span className="shrink-0 text-sm font-bold underline underline-offset-4">
-        {missing ? 'Add payout details' : locked ? 'View in Profile' : 'Change'}
+        {needsUpi ? 'Add payout details' : needsPan ? 'Add your PAN' : locked ? 'View in Profile' : 'Change'}
       </span>
     </Link>
   );

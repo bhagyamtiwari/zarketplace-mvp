@@ -102,7 +102,7 @@ export function SellerPolicy() {
 
           <section className="flex flex-col gap-4">
             <h2 className={H2}>Tax</h2>
-            <p>You do not need a GSTIN. You are selling us one item, and we resell it under our own GST registration. We may ask for your PAN before paying you. This is a plain summary, not tax advice.</p>
+            <p>You do not need a GSTIN. You are selling us one item, and we resell it under our own GST registration. Once what we have paid you in a financial year passes a certain point, we ask for your PAN before the next payout, which is a standard requirement on payments of this kind. This is a plain summary, not tax advice.</p>
           </section>
 
           <section className="flex flex-col gap-4">

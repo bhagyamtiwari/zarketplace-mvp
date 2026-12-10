@@ -177,6 +177,7 @@ export function renderVendorEmail(
   const listingId = String(payload.listing_id ?? "");
   const offerUrl = `${site}/offer/${listingId}`;
   const portalUrl = `${site}/vendor-portal`;
+  const profileUrl = `${site}/account/profile`;
   const top = header(site);
   // Resolved by the dispatcher from the listing, which is the only thing it
   // reads beyond the notification. It selects the image column and nothing
@@ -398,6 +399,22 @@ export function renderVendorEmail(
           <p style="color:#111111; margin:0 0 14px;">Last reminder about your ${title}. We hold it until <strong>${esc(shortDate(payload.abandonment_deadline))}</strong>.</p>
           <p style="color:#111111; margin:0 0 14px;">After that it is donated or disposed of and cannot be recovered.</p>
           ${button(portalUrl, "Ask for it back")}
+        </div>`),
+      };
+
+    // Sent once, the first time a vendor's payouts in a financial year pass
+    // the point where we are expected to hold a PAN for them. Not sent again
+    // on later items: the payouts page says it every time they look, and the
+    // payout itself cannot go out until we have it.
+    case "pan_needed":
+      return {
+        subject: "One thing before your next payout",
+        html: shell(`<div style="${WRAP}">${top}
+          ${h1("We need your PAN.")}
+          <p style="color:${INK}; margin:0 0 14px;">What we are paying you this year has passed the point where we are expected to hold a PAN for the person we are paying. It is a standard requirement on payments of this size and it is the last thing we need from you.</p>
+          <p style="color:${INK}; margin:0 0 14px;">Add it to your profile and your payout goes out as normal. Nothing else changes. Every amount you accepted is the amount you get.</p>
+          ${button(profileUrl, "Add your PAN")}
+          <p style="color:${MUTED}; font-size:13px;">We keep it on your account and use it for nothing but paying you.</p>
         </div>`),
       };
 

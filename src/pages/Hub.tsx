@@ -40,6 +40,12 @@ interface HubRow {
   label_url: string | null; vendor_phone: string | null; vendor_name: string | null;
   /** Instant Ship: already on our shelf, so it never has an inbound leg. */
   is_verified: boolean;
+  /**
+   * We asked this vendor for a PAN and do not have it, so their payout
+   * cannot go out. Computed by the hub_queue view from the threshold in
+   * acquisition_config; the payouts table refuses the update as well.
+   */
+  vendor_pan_needed: boolean | null;
 }
 
 interface RefundRow {
@@ -268,10 +274,20 @@ function ItemCard({ row, onDone }: { key?: string; row: HubRow; onDone: () => vo
                 <Action icon={PackageX} label="Refuse" danger busy={busy} onClick={() => setRejecting((v) => !v)} />
               </>
             )}
+            {s === 'ACCEPTED' && row.vendor_pan_needed && (
+              /* Said here rather than left to the database's error, because
+                 an operator reads this row, opens their bank app, and only
+                 then finds out they cannot record what they just sent. */
+              <p className="w-full border border-black bg-amber-100 px-4 py-2.5 text-[11px] font-bold">
+                No PAN on file, and this vendor has passed the threshold for the year. Ask them for it before paying.
+              </p>
+            )}
             {s === 'ACCEPTED' && (
               <Action icon={IndianRupee}
-                label={row.payout_status === 'sent' ? 'Mark payout sent' : `Pay ${formatCurrency(Number(row.payout_amount ?? row.offer_amount ?? 0))}`}
-                busy={busy}
+                label={row.payout_status === 'sent' ? 'Mark payout sent'
+                  : row.vendor_pan_needed ? 'PAN needed'
+                  : `Pay ${formatCurrency(Number(row.payout_amount ?? row.offer_amount ?? 0))}`}
+                busy={busy} disabled={!!row.vendor_pan_needed}
                 onClick={() => run(
                   async () => {
                     if (row.payout_id) {
@@ -535,14 +551,16 @@ function whatsAppLink(row: HubRow): string {
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }
 
-function Action({ icon: Icon, label, onClick, busy, danger }: {
+function Action({ icon: Icon, label, onClick, busy, danger, disabled }: {
   icon: typeof PackageCheck; label: string; onClick: () => void; busy: boolean; danger?: boolean;
+  /** Off for a reason of its own, rather than because something is in flight. */
+  disabled?: boolean;
 }) {
   return (
     <button
-      type="button" onClick={onClick} disabled={busy}
+      type="button" onClick={onClick} disabled={busy || disabled}
       className={cn(
-        'flex items-center gap-2 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest transition-colors disabled:opacity-50',
+        'flex items-center gap-2 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest transition-colors disabled:cursor-not-allowed disabled:opacity-50',
         danger ? 'border border-red-300 text-red-700 hover:bg-red-50' : 'bg-black text-white hover:bg-zinc-800',
       )}
     >

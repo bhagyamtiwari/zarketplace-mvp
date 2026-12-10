@@ -421,15 +421,14 @@ function AccountMenu({ offerIds }: { offerIds: string[] }) {
               </span>
             </Link>
           )}
-          {/* Every row the same height, sign out among them, and the panel's
-              own padding the only thing that is not py-3. The links used to
-              sit in a py-2 box with sign out outside it, so the rule had 8px
-              above it and 12px below and the list read as two lists that had
-              not been lined up. */}
-          <div className="flex flex-col py-2">
+          {/* One list, one row height, sign out the last row of it. No rule
+              above sign out: it split five items into a four and a one and
+              read as two menus, and the gap it needed either side made the
+              whole panel taller than the five short words in it. */}
+          <div className="flex flex-col py-1.5">
             {ACCOUNT_LINKS.map((l) => (
               <Link key={l.to} role="menuitem" to={l.to}
-                className={cn('flex items-center justify-between px-5 py-3 text-sm hover:bg-zinc-100', pathname === l.to && 'font-bold')}>
+                className={cn('flex items-center justify-between px-5 py-2.5 text-sm hover:bg-zinc-100', pathname === l.to && 'font-bold')}>
                 {l.label}
                 {l.to === '/account/items' && offers > 0 && (
                   <span className="min-w-5 rounded-full bg-amber-400 px-1.5 text-center text-[11px] font-black">{offers}</span>
@@ -442,7 +441,7 @@ function AccountMenu({ offerIds }: { offerIds: string[] }) {
               /* Navigate first: signing out underneath a page that needs auth
                  renders its sign-in form for a frame before the route changes. */
               onClick={async () => { setOpen(false); navigate('/'); await signOut(); }}
-              className="mt-2 w-full border-t border-black/10 px-5 pb-3 pt-5 text-left text-sm hover:bg-zinc-100"
+              className="w-full px-5 py-2.5 text-left text-sm hover:bg-zinc-100"
             >
               Sign out
             </button>
