@@ -47,11 +47,17 @@ export function UpiVpaInput({ value, onChange, disabled, allowBlank }: Props) {
     e.preventDefault();
   };
 
+  // Both labels sat beside their field rather than being tied to it, so a
+  // screen reader announced two unnamed text boxes on the form that decides
+  // where someone's money goes. useId in case the form is ever on a page twice.
+  const uid = React.useId();
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <label className="text-[11px] font-black uppercase tracking-widest">UPI ID (VPA)</label>
+        <label htmlFor={`${uid}-vpa`} className="text-[11px] font-black uppercase tracking-widest">UPI ID (VPA)</label>
         <input
+          id={`${uid}-vpa`}
           type="text"
           value={first}
           onChange={(e) => setFirst(e.target.value.trim())}
@@ -70,10 +76,11 @@ export function UpiVpaInput({ value, onChange, disabled, allowBlank }: Props) {
       </div>
 
       <div className="flex flex-col gap-2">
-        <label className="text-[11px] font-black uppercase tracking-widest">
+        <label htmlFor={`${uid}-vpa-confirm`} className="text-[11px] font-black uppercase tracking-widest">
           Confirm UPI ID (paste disabled)
         </label>
         <input
+          id={`${uid}-vpa-confirm`}
           type="text"
           value={confirm}
           onChange={(e) => setConfirm(e.target.value.trim())}

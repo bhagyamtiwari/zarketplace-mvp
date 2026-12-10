@@ -48,6 +48,7 @@ import { checkDiscountCode, applyDiscountCode, removeDiscountCode, getPendingCod
 import { PromoCodeField } from '../components/PromoCodeField';
 import { Loading } from '../components/Loading';
 
+import { ErrorText } from '../components/ErrorText';
 const clog = log('checkout');
 const RESUME_KEY = 'zk_checkout_v3';
 const RAZORPAY_SCRIPT_SRC = 'https://checkout.razorpay.com/v1/checkout.js';
@@ -160,6 +161,8 @@ function CheckoutInner() {
   // server's to settle (a late payment is refunded), so the page leaves the
   // orders alone until the window closes.
   const paying = React.useRef(false);
+  // Guards the pay button against a double click; see completePurchase.
+  const placing = React.useRef(false);
   // What the server actually priced the orders at, once they exist. The
   // summary shows these rather than recomputing, so it and the Razorpay
   // charge are the same numbers by construction.
@@ -538,6 +541,13 @@ function CheckoutInner() {
       },
     });
     rzp.on('payment.failed', () => {
+      // This has to clear `paying`, the same as the success handler and
+      // ondismiss do. It did not, so after a failed payment the flag stayed
+      // true for the life of the page, and onExpire below returns early when
+      // it is set. The hold would then run out in silence: no "your hold
+      // ended" notice, the items quietly back on sale, and a buyer still
+      // looking at "Payment failed. You can try again."
+      paying.current = false;
       setSubmitting(false);
       setErrorMsg('Payment failed. You can try again.');
     });
@@ -548,6 +558,20 @@ function CheckoutInner() {
   // The one button. Holds the items (or reuses the hold from a moment ago, if
   // nothing has changed and it has not run out) and opens Razorpay.
   const completePurchase = async () => {
+    // `disabled={submitting}` only takes hold on the next render, which is a
+    // frame away. A ref is checked and set in the same tick, so a double
+    // click cannot get two createOrders calls in flight and hold the same
+    // items twice. Cheap insurance on the one button that takes money.
+    if (placing.current) return;
+    placing.current = true;
+    try {
+      await runPurchase();
+    } finally {
+      placing.current = false;
+    }
+  };
+
+  const runPurchase = async () => {
     setErrorMsg(null);
     if (!user) return;
     if (profile?.is_admin) { setErrorMsg('Admin accounts cannot place orders. Use a customer account to test buying.'); return; }
@@ -817,7 +841,7 @@ export function AddressFields({
         {/* Shown the moment the state is chosen, not held back until the
             button. Finding out at payment that the order was never possible
             is the worst version of this. */}
-        {blockedNote && <p className={ui.error}>{blockedNote}</p>}
+        {blockedNote && <ErrorText>{blockedNote}</ErrorText>}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
           <Field label="Full name" value={addr.fullName} onChange={(v) => onChange({ ...addr, fullName: v })} placeholder="Your name" autoComplete="name" />
@@ -1003,7 +1027,7 @@ export function PlaceOrder({
         <span className="text-sm font-bold">Total</span>
         <span className="text-xl font-black tabular-nums">{formatCurrency(amount)}</span>
       </div>
-      {errorMsg && <p className={ui.error}>{errorMsg}</p>}
+      {errorMsg && <ErrorText>{errorMsg}</ErrorText>}
       <button type="button" onClick={onPlace} disabled={submitting} className={cn(ui.btnPrimary, 'press-wide w-full py-5')}>
         {submitting && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}
         {submitting ? 'Completing purchase' : 'Complete purchase'}

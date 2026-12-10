@@ -11,6 +11,7 @@ import { variantUrl } from '../lib/images';
 import { shareDataFor } from '../lib/shareImage/data';
 import { ensureFonts, loadPhoto, renderShare, type ShareFormat } from '../lib/shareImage/render';
 
+import { useDialog } from '../lib/dialog';
 interface Props {
   open: boolean;
   onClose: () => void;
@@ -105,6 +106,9 @@ export function ShareInstagramModal({ open, onClose, listing }: Props) {
     active ? 'bg-black text-white' : 'bg-white text-black hover:bg-zinc-100',
   );
 
+  // Mounted only while it is open, so `open` is simply true.
+  const dialogRef = useDialog({ open: true, onClose });
+
   return (
     <AnimatePresence>
       <motion.div
@@ -113,6 +117,10 @@ export function ShareInstagramModal({ open, onClose, listing }: Props) {
         onClick={onClose}
       >
         <motion.div
+          ref={dialogRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Share to Instagram"
           initial={{ scale: 0.97, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.97, opacity: 0 }}
           className="relative w-full max-w-4xl bg-white"
           onClick={(e) => e.stopPropagation()}

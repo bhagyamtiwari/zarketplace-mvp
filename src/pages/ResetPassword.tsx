@@ -21,6 +21,7 @@ export function ResetPassword() {
   const { user, loading: authLoading, updatePassword } = useAuth();
   const navigate = useNavigate();
 
+  const uid = React.useId();
   const [password, setPassword] = React.useState('');
   const [confirmPassword, setConfirmPassword] = React.useState('');
   const [submitting, setSubmitting] = React.useState(false);
@@ -89,10 +90,11 @@ export function ResetPassword() {
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-6">
         <div className="flex flex-col gap-3">
-          <label className="text-[11px] font-black uppercase tracking-widest">New password</label>
+          <label htmlFor={`${uid}-new`} className="text-[11px] font-black uppercase tracking-widest">New password</label>
           <div className="flex items-center border-b border-black/10 focus-within:border-black transition-colors">
             <Lock className="h-4 w-4 ink-low mr-3" />
             <input
+              id={`${uid}-new`}
               type="password"
               autoFocus
               required
@@ -111,10 +113,11 @@ export function ResetPassword() {
         </div>
 
         <div className="flex flex-col gap-3">
-          <label className="text-[11px] font-black uppercase tracking-widest">Confirm password</label>
+          <label htmlFor={`${uid}-confirm`} className="text-[11px] font-black uppercase tracking-widest">Confirm password</label>
           <div className="flex items-center border-b border-black/10 focus-within:border-black transition-colors">
             <Lock className="h-4 w-4 ink-low mr-3" />
             <input
+              id={`${uid}-confirm`}
               type="password"
               required
               value={confirmPassword}

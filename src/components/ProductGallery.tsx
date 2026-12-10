@@ -17,6 +17,7 @@ import { ChevronLeft, ChevronRight, X, Minus, Plus } from 'lucide-react';
 import { variantUrl, variantSrcSet } from '../lib/images';
 import { cn } from '../lib/utils';
 
+import { DUR, EASE_CSS } from '../lib/motion';
 // Photos are the vendor's and the listing's; the usual soft deterrents against
 // casual saving, which is all any of this can be.
 const PROTECT: React.CSSProperties = {
@@ -106,6 +107,26 @@ export function ProductGallery({ images, alt }: Props) {
           promised a frame there was none of. One frame, one behaviour, and
           the arrows now mean what they say. */}
       <div className="flex flex-col gap-2 lg:flex-row-reverse lg:items-start lg:gap-3">
+      {/* The arrows sit beside the photograph, not on it. They were an
+          overlay, which meant the one thing a buyer came to look at had two
+          buttons parked on top of it, and on a pale garment the white pills
+          needed a blur behind them to stay visible at all. Out here they
+          need no scrim, and the image is whole.
+
+          Below sm they are gone and the swipe is the control: two 40px
+          buttons either side of a phone-width frame is a tenth of the
+          photograph spent on something a thumb already does. */}
+      <div className="flex items-center gap-1 sm:gap-2 lg:flex-1 lg:min-w-0">
+      {count > 1 && (
+        <button
+          type="button"
+          aria-label="Previous image"
+          onClick={() => go(-1)}
+          className="hidden h-10 w-10 shrink-0 items-center justify-center text-black transition-colors hover:bg-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-black sm:flex"
+        >
+          <ChevronLeft className="h-5 w-5" />
+        </button>
+      )}
       <div
         ref={frameRef}
         tabIndex={0}
@@ -117,7 +138,7 @@ export function ProductGallery({ images, alt }: Props) {
         onPointerUp={onPointerUp}
         onPointerCancel={() => { gesture.current = null; setDragX(0); setDragging(false); }}
         onContextMenu={(e) => e.preventDefault()}
-        className="relative overflow-hidden bg-zinc-100 touch-pan-y select-none outline-none focus-visible:ring-2 focus-visible:ring-black cursor-zoom-in lg:flex-1 lg:min-w-0"
+        className="group/frame relative min-w-0 flex-1 overflow-hidden bg-zinc-100 touch-pan-y select-none outline-none focus-visible:ring-2 focus-visible:ring-black cursor-zoom-in"
         style={{ ...PROTECT, aspectRatio: String(ratio) }}
       >
         {/* One rail carrying every image, moved as a unit. The old version
@@ -127,7 +148,7 @@ export function ProductGallery({ images, alt }: Props) {
           className="flex h-full w-full"
           style={{
             transform: `translate3d(calc(${-index * 100}% + ${dragX}px), 0, 0)`,
-            transition: dragging ? 'none' : 'transform 320ms cubic-bezier(0.22, 1, 0.36, 1)',
+            transition: dragging ? 'none' : `transform ${DUR.step * 1000}ms ${EASE_CSS}`,
           }}
         >
           {images.map((img, i) => (
@@ -150,14 +171,17 @@ export function ProductGallery({ images, alt }: Props) {
           ))}
         </div>
 
-        {count > 1 && (
-          <>
-            {/* Tablet widths have a pointer more often than not, and no
-                obvious swipe; a phone hides these and swipes. */}
-            <GalleryArrow side="left" onClick={() => go(-1)} />
-            <GalleryArrow side="right" onClick={() => go(1)} />
-          </>
-        )}
+      </div>
+      {count > 1 && (
+        <button
+          type="button"
+          aria-label="Next image"
+          onClick={() => go(1)}
+          className="hidden h-10 w-10 shrink-0 items-center justify-center text-black transition-colors hover:bg-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-black sm:flex"
+        >
+          <ChevronRight className="h-5 w-5" />
+        </button>
+      )}
       </div>
 
       {count > 1 && (
@@ -208,25 +232,6 @@ export function ProductGallery({ images, alt }: Props) {
         />
       )}
     </div>
-  );
-}
-
-function GalleryArrow({ side, onClick }: { side: 'left' | 'right'; onClick: () => void }) {
-  const Icon = side === 'left' ? ChevronLeft : ChevronRight;
-  return (
-    <button
-      type="button"
-      aria-label={side === 'left' ? 'Previous image' : 'Next image'}
-      onPointerDown={(e) => e.stopPropagation()}
-      onClick={(e) => { e.stopPropagation(); onClick(); }}
-      className={cn(
-        'absolute top-1/2 -translate-y-1/2 hidden sm:flex h-10 w-10 items-center justify-center',
-        'bg-white/85 text-black transition-colors hover:bg-white',
-        side === 'left' ? 'left-3' : 'right-3',
-      )}
-    >
-      <Icon className="h-5 w-5" />
-    </button>
   );
 }
 
@@ -311,21 +316,21 @@ function ZoomView({ images, alt, index, onIndex, onClose }: {
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] bg-black/95 flex flex-col" role="dialog" aria-modal="true" aria-label={alt}>
-      <div className="flex items-center justify-between px-4 py-4 text-white">
+    <div className="fixed inset-0 z-[100] bg-zinc-100 flex flex-col" role="dialog" aria-modal="true" aria-label={alt}>
+      <div className="flex items-center justify-between px-4 py-4 text-black">
         <span className="text-[11px] font-black uppercase tracking-[0.3em] ink-mid">
           {index + 1} / {images.length}
         </span>
         <div className="flex items-center gap-1">
           <button type="button" aria-label="Zoom out" onClick={() => setZoom(scale - 0.75)}
-            className="p-3 hover:text-white disabled:opacity-30" disabled={scale <= MIN}>
+            className="p-3 hover:text-black/60 disabled:opacity-25" disabled={scale <= MIN}>
             <Minus className="h-4 w-4" />
           </button>
           <button type="button" aria-label="Zoom in" onClick={() => setZoom(scale + 0.75)}
-            className="p-3 hover:text-white disabled:opacity-30" disabled={scale >= MAX}>
+            className="p-3 hover:text-black/60 disabled:opacity-25" disabled={scale >= MAX}>
             <Plus className="h-4 w-4" />
           </button>
-          <button type="button" aria-label="Close" onClick={onClose} className="p-3 text-white hover:text-white/70">
+          <button type="button" aria-label="Close" onClick={onClose} className="p-3 text-black hover:text-black/60">
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -338,11 +343,11 @@ function ZoomView({ images, alt, index, onIndex, onClose }: {
         {images.length > 1 && (
           <>
             <button type="button" aria-label="Previous image" onClick={() => go(-1)}
-              className="absolute left-3 top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 items-center justify-center bg-white/15 text-white hover:bg-white/30 sm:flex">
+              className="absolute left-3 top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 items-center justify-center bg-black/5 text-black transition-colors hover:bg-black/10 sm:flex">
               <ChevronLeft className="h-5 w-5" />
             </button>
             <button type="button" aria-label="Next image" onClick={() => go(1)}
-              className="absolute right-3 top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 items-center justify-center bg-white/15 text-white hover:bg-white/30 sm:flex">
+              className="absolute right-3 top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 items-center justify-center bg-black/5 text-black transition-colors hover:bg-black/10 sm:flex">
               <ChevronRight className="h-5 w-5" />
             </button>
           </>
@@ -375,7 +380,7 @@ function ZoomView({ images, alt, index, onIndex, onClose }: {
             <button key={i} type="button" aria-label={`Image ${i + 1}`}
               onClick={() => { onIndex(i); reset(); }}
               className={cn('h-1.5 rounded-full transition-all',
-                i === index ? 'w-6 bg-white' : 'w-1.5 bg-white/35 hover:bg-white/60')} />
+                i === index ? 'w-6 bg-black' : 'w-1.5 bg-black/25 hover:bg-black/50')} />
           ))}
         </div>
       )}

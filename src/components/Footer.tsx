@@ -94,7 +94,18 @@ const COMPANY: FooterColumn = {
 // tracking. The uppercase tracked register is kept for the four headings,
 // which is what that register is for. Two type styles in the footer, not one
 // used for both jobs.
-const LINK_CLASS = 'text-sm font-medium text-white hover:text-white/65 transition-colors rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2';
+// Every footer link is a real target. They were plain inline text, so on a
+// phone each one was 20px tall with 8px between it and the next: 16 of the
+// 21 visible links failed WCAG 2.5.8's 24px floor, and all 16 were well
+// under the 44px a thumb wants. The four social marks in the same footer
+// were already 44px, so the component was holding its own links to two
+// different standards.
+//
+// Full width on a phone, where the link is the flex child and stretches, so
+// the target is the whole row rather than just the words. Back to the width
+// of the text on a desktop, where a mouse is precise and a column of
+// full-width hover areas looks wrong.
+const LINK_CLASS = 'flex min-h-[44px] items-center md:inline-flex md:min-h-[24px] text-sm font-medium text-white hover:text-white/65 transition-colors rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2';
 const HEADER_CLASS = 'text-[11px] font-black uppercase tracking-[0.2em] text-white';
 
 // Brand marks, drawn inline. The icon set has an Instagram outline and a
@@ -172,11 +183,11 @@ export function Footer() {
       <div className="mx-auto max-w-[1600px] px-6 sm:px-10 lg:px-16 xl:px-24">
         {/* The four errands, then Connect, where the social links read as
             named links like every other column rather than four loose marks.
-            Spread with equal gaps, so the first column starts at the left
-            padding and the last ends at the right padding. Equal grid cells
-            left the short last column well short of the right edge, and the
-            whole block looked pushed to the left. */}
-        <div className="hidden md:grid md:grid-cols-3 md:gap-x-10 md:gap-y-12 lg:flex lg:justify-between">
+            Five equal cells, so every gap between columns is the same width.
+            Spreading them with justify-between made the gaps depend on how
+            wide each column's longest link happened to be, which is why the
+            space after Shop looked bigger than the space after Company. */}
+        <div className="hidden md:grid md:grid-cols-3 md:gap-x-10 md:gap-y-12 lg:grid-cols-5 lg:gap-x-10">
           <FooterColumnBlock column={SHOP} />
           <FooterColumnBlock column={SELLING} />
           <FooterColumnBlock column={HELP} />
@@ -218,7 +229,7 @@ export function Footer() {
                   {isOpen ? <ChevronUp className="h-4 w-4 ink-mid" /> : <ChevronDown className="h-4 w-4 ink-mid" />}
                 </button>
                 {isOpen && (
-                  <div className="flex flex-col gap-4 pb-6">
+                  <div className="flex flex-col gap-1 pb-5">
                     {column.links.map((link) => (
                       <Link key={link.to} to={link.to} className={LINK_CLASS}>
                         {link.label}

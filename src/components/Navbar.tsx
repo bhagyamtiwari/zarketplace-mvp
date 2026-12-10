@@ -209,7 +209,7 @@ export function Navbar() {
                       ))}
                       <SubLink to="/contact" onClick={closeMenu}>Contact us</SubLink>
                       <button
-                        onClick={async () => { await signOut(); closeMenu(); navigate('/'); }}
+                        onClick={async () => { closeMenu(); navigate('/'); await signOut(); }}
                         className="press self-start py-2.5 text-[15px]"
                       >
                         Sign out
@@ -310,10 +310,13 @@ function SubLink({ to, onClick, children }: { to: string; onClick: () => void; c
   );
 }
 
+// "Orders", not "Your orders". It is your account; saying so on every row of
+// your own menu is four possessives doing no work, and it made the longest
+// label in the bar out of the shortest idea.
 const ACCOUNT_LINKS = [
-  { to: '/account/orders', label: 'Your orders' },
-  { to: '/account/items', label: 'Your items' },
-  { to: '/account/payouts', label: 'Your payouts' },
+  { to: '/account/orders', label: 'Orders' },
+  { to: '/account/items', label: 'Items' },
+  { to: '/account/payouts', label: 'Payouts' },
   { to: '/account/profile', label: 'Profile' },
 ];
 
@@ -334,12 +337,18 @@ function offerHref(ids: string[]): string {
 // keeps the link a link for a keyboard and a screen reader instead of a
 // control that is secretly both. A mouse still gets the menu on hover.
 //
-// Deliberately not in here any more: the signed-in email address, which told
-// you something you already knew and was the widest thing in the panel, and
-// Sign out, which now lives where you manage the account rather than in the
-// way of reaching it. The mobile drawer keeps its own Sign out, since there
-// is no hover there and no sidebar to put it in.
+// Sign out sits at the foot of the panel, under a rule. It was moved out to
+// the account sidebar once, on the argument that signing out is not a way of
+// reaching your account and should not be in front of it. In use that cost
+// two navigations to do the one thing people open this menu for after
+// checking their items, and every other site on the internet puts it here.
+// Under a rule, last, so it is never the thing the cursor lands on first.
+//
+// Deliberately still not in here: the signed-in email address, which told you
+// something you already knew and was the widest thing in the panel.
 function AccountMenu({ offerIds }: { offerIds: string[] }) {
+  const { signOut } = useAuth();
+  const navigate = useNavigate();
   const [open, setOpen] = React.useState(false);
   const ref = React.useRef<HTMLDivElement>(null);
   const closeTimer = React.useRef<number | undefined>(undefined);
@@ -375,10 +384,10 @@ function AccountMenu({ offerIds }: { offerIds: string[] }) {
       <div className={cn(NAV, 'relative flex items-center py-7')}>
         <Link
           to="/account"
-          aria-label={offers > 0 ? `Your account, ${offerNotice(offers).toLowerCase()}` : 'Your account'}
+          aria-label={offers > 0 ? `Account, ${offerNotice(offers).toLowerCase()}` : 'Account'}
           className="hover:underline underline-offset-[6px] decoration-2"
         >
-          Your account
+          Account
         </Link>
         <button
           type="button"
@@ -412,6 +421,11 @@ function AccountMenu({ offerIds }: { offerIds: string[] }) {
               </span>
             </Link>
           )}
+          {/* Every row the same height, sign out among them, and the panel's
+              own padding the only thing that is not py-3. The links used to
+              sit in a py-2 box with sign out outside it, so the rule had 8px
+              above it and 12px below and the list read as two lists that had
+              not been lined up. */}
           <div className="flex flex-col py-2">
             {ACCOUNT_LINKS.map((l) => (
               <Link key={l.to} role="menuitem" to={l.to}
@@ -422,6 +436,16 @@ function AccountMenu({ offerIds }: { offerIds: string[] }) {
                 )}
               </Link>
             ))}
+            <button
+              type="button"
+              role="menuitem"
+              /* Navigate first: signing out underneath a page that needs auth
+                 renders its sign-in form for a frame before the route changes. */
+              onClick={async () => { setOpen(false); navigate('/'); await signOut(); }}
+              className="mt-2 w-full border-t border-black/10 px-5 pb-3 pt-5 text-left text-sm hover:bg-zinc-100"
+            >
+              Sign out
+            </button>
           </div>
       </div>
     </div>

@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, ShieldCheck, Truck, IndianRupee, BadgeCheck, PackageCheck, EyeOff } from 'lucide-react';
 import { usePageMeta, META } from '../lib/pageMeta';
 
+import { EASE, DUR } from '../lib/motion';
 // "What is zarketplace" is the one page allowed to explain at length, because
 // anyone who opens it has asked the question. The feed sends people here; it
 // does not do this job itself.
@@ -111,7 +112,16 @@ function WhatWeHandle() {
           initial={still ? false : { opacity: 0, y: 8 }}
           whileInView={still ? undefined : { opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.2 }}
-          transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+          transition={{
+            // The signature curve, not a second one. This was
+            // cubic-bezier(0.22, 1, 0.36, 1) at 0.25s: close enough to the
+            // house easing to look like a typo, different enough to feel
+            // like one, and the only hand-written curve left in the app.
+            // 0.25s already sat in BrandKit's micro band, so DUR.micro is
+            // the same beat with a name on it.
+            duration: DUR.micro,
+            ease: EASE,
+          }}
           className="border-b border-black/10"
         >
           {/* Black and white, and the black arrives on the row you are

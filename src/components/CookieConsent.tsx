@@ -108,28 +108,47 @@ export function CookieConsent() {
           </span>
           </>)}
         </p>
-        <div className="flex shrink-0 items-center gap-2.5">
+        {/* The two answers carry the same weight.
+            Accept was a solid white button and refusing was underlined grey
+            text at three-quarters opacity, which is the standard way of
+            asking a question while making one answer look like the only one.
+            Both are buttons of the same size now, one filled and one
+            outlined, because refusing has to be as easy as accepting: it is
+            what the DPDP Act and the GDPR both ask for, and it is the honest
+            way to ask.
+
+            "Decline" is gone. It was the phone's label for the same button
+            that said "Essential only" on a laptop, and it promised something
+            we do not do: essential cookies are set either way. A label that
+            overstates what a click achieves is worse than a long one.
+
+            Settings used to be hidden below sm, so a phone could accept or
+            refuse but never choose. It is there at every width now, as the
+            icon alone where there is no room for the word. */}
+        <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
             onClick={() => setConsent('accepted')}
-            className="rounded-md sm:rounded-none bg-white px-3 sm:px-8 min-h-[36px] sm:min-h-[44px] py-1.5 sm:py-3 text-[10px] sm:text-[11px] font-black uppercase tracking-widest text-black hover:bg-white/90 transition-colors"
+            className="rounded-md sm:rounded-none border border-white bg-white px-3 sm:px-7 min-h-[36px] sm:min-h-[44px] py-1.5 sm:py-3 text-[10px] sm:text-[11px] font-black uppercase tracking-widest text-black hover:bg-white/90 transition-colors"
           >
-            Accept<span className="hidden sm:inline"> all cookies</span>
+            Accept<span className="hidden sm:inline"> all</span>
           </button>
           <button
             type="button"
             onClick={() => setConsent('rejected')}
-            className="px-1 min-h-[36px] sm:min-h-[44px] py-1.5 sm:py-3 text-[10px] sm:text-[11px] font-black uppercase tracking-widest text-white/75 underline underline-offset-4 hover:text-white transition-colors"
+            className="rounded-md sm:rounded-none border border-white/70 px-3 sm:px-7 min-h-[36px] sm:min-h-[44px] py-1.5 sm:py-3 text-[10px] sm:text-[11px] font-black uppercase tracking-widest text-white hover:border-white hover:bg-white/10 transition-colors"
           >
-            <span className="sm:hidden">Decline</span><span className="hidden sm:inline">Essential only</span>
+            Essential<span className="hidden sm:inline"> only</span>
           </button>
           <button
             type="button"
             onClick={() => setSettingsOpen((v) => !v)}
             aria-expanded={settingsOpen}
-            className="hidden sm:inline-flex shrink-0 items-center gap-2 px-1 min-h-[44px] text-[11px] font-black uppercase tracking-widest text-white/75 hover:text-white transition-colors"
+            aria-label="Cookie settings"
+            className="inline-flex shrink-0 items-center gap-2 px-2 min-h-[36px] sm:min-h-[44px] text-[11px] font-black uppercase tracking-widest text-white/75 hover:text-white transition-colors"
           >
-            <SlidersHorizontal className="h-3.5 w-3.5" /> Settings
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Settings</span>
           </button>
         </div>
       </div>

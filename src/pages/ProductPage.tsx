@@ -14,6 +14,7 @@ import { useAuth } from '../lib/auth';
 import { AuthModal } from '../components/AuthModal';
 import { ShareInstagramModal } from '../components/ShareInstagramModal';
 import { ListingCard } from '../components/ListingCard';
+import { ScrollRow } from '../components/ScrollRow';
 import { formatCurrency as fmt } from '../lib/utils';
 import { getShippingCategories, shippingRateFor, type ShippingCategory } from '../lib/pricing';
 import { conditionByName } from '../lib/condition';
@@ -22,6 +23,8 @@ import { toggleFavorite, useFavorites } from '../lib/favorites';
 import { Loading, LoadError } from '../components/Loading';
 import { DUR, EASE, fadeRise } from '../lib/motion';
 
+import { ConditionBars } from '../components/ConditionBars';
+import { RichText } from '../components/RichText';
 const plog = log('product');
 
 type Unit = 'in' | 'cm';
@@ -215,7 +218,7 @@ export function ProductPage() {
     }
   }, [listing, navigate]);
 
-  // "You might like": same category first, backfilled with newest listings
+  // "More like this": same category first, backfilled with newest listings
   // so the section is never empty while supply is thin.
   const [youMayLike, setYouMayLike] = React.useState<Listing[]>([]);
   React.useEffect(() => {
@@ -228,23 +231,23 @@ export function ProductPage() {
         .eq('category', listing.category ?? '')
         .neq('id', listing.id)
         .order('created_at', { ascending: false })
-        .limit(8);
+        .limit(16);
       if (cancelled) return;
       const picks = (sameCategory as Listing[] | null) ?? [];
       rememberListings(picks);
-      if (picks.length >= 4) { setYouMayLike(picks.slice(0, 4)); return; }
+      if (picks.length >= 8) { setYouMayLike(picks.slice(0, 12)); return; }
 
       const { data: fallback } = await supabasePublic
         .from('public_listings')
         .select('*')
         .neq('id', listing.id)
         .order('created_at', { ascending: false })
-        .limit(8);
+        .limit(16);
       if (cancelled) return;
       const seen = new Set(picks.map((l) => l.id));
       const merged = [...picks, ...((fallback as Listing[] | null) ?? []).filter((l) => !seen.has(l.id))];
       rememberListings(merged);
-      setYouMayLike(merged.slice(0, 4));
+      setYouMayLike(merged.slice(0, 12));
     })();
     return () => { cancelled = true; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -276,7 +279,7 @@ export function ProductPage() {
   // sees, and is not counted.
   if (loading) {
     return (
-      <div className="mx-auto max-w-[1600px] min-h-[220vh] px-4 sm:px-6 lg:px-8 pt-24 sm:pt-32" aria-busy="true">
+      <div className="mx-auto max-w-[1400px] min-h-[220vh] px-4 sm:px-6 lg:px-8 pt-24 sm:pt-32" aria-busy="true">
         <Loading className="pt-24" iconClassName="h-8 w-8" />
       </div>
     );
@@ -373,7 +376,7 @@ export function ProductPage() {
   };
 
   return (
-    <div className="mx-auto max-w-[1600px] px-4 sm:px-6 lg:px-8 pt-24 sm:pt-32 pb-28 sm:pb-20">
+    <div className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8 pt-24 sm:pt-32 pb-28 sm:pb-20">
       <Link to="/browse" className="inline-flex items-center gap-2 text-sm font-medium text-black hover:underline underline-offset-4 mb-6 sm:mb-10">
         <ArrowLeft className="h-4 w-4" /> Back to browse
       </Link>
@@ -406,7 +409,7 @@ export function ProductPage() {
           initial={fadeRise.initial}
           animate={fadeRise.animate}
           transition={fadeRise.transition}
-          className="lg:col-span-7 lg:max-w-[38rem] lg:sticky lg:self-start flex flex-col"
+          className="lg:col-span-7 lg:max-w-[48rem] lg:sticky lg:self-start flex flex-col"
           style={{ top: infoTop }}
         >
           {/* Instant Ship first, as a sign: it is the one thing that differs
@@ -484,20 +487,6 @@ export function ProductPage() {
             />
           )}
 
-          {/* Size and condition before the buttons, because they are the two
-              facts that decide the purchase rather than describe it. They
-              appear again in the list below, which is where someone goes to
-              check rather than to decide. */}
-          <p className="mt-4 text-sm">
-            <span className="font-bold">{listing.size_type || 'One size'}</span>
-            {listing.condition && (
-              <>
-                <span aria-hidden className="px-2 ink-mid">/</span>
-                <span className="font-bold">{listing.condition}</span>
-              </>
-            )}
-          </p>
-
           <div className="mt-8 flex flex-col gap-3">
             {listing.status !== 'approved' ? (
               <div className="flex flex-col gap-1 border-t border-black pt-4">
@@ -528,10 +517,11 @@ export function ProductPage() {
               </div>
             ) : (
               <>
+                <div className="flex flex-col gap-3 sm:flex-row">
                 <button
                   type="button"
                   onClick={handleBuyNow}
-                  className="press-wide w-full bg-black py-5 text-center text-xs font-black uppercase tracking-[0.3em] text-white transition-colors hover:bg-zinc-800"
+                  className="press-wide w-full sm:flex-[3] bg-black py-4 text-center text-xs font-black uppercase tracking-[0.3em] text-white transition-colors hover:bg-zinc-800"
                 >
                   Buy it now
                 </button>
@@ -546,10 +536,11 @@ export function ProductPage() {
                     await add(listing);
                     setCartMsg('Added to cart');
                   }}
-                  className="press-wide w-full border border-black py-5 text-center text-xs font-black uppercase tracking-[0.3em] text-black transition-colors hover:bg-black hover:text-white"
+                  className="press-wide w-full sm:flex-[2] border border-black py-4 text-center text-xs font-black uppercase tracking-[0.3em] text-black transition-colors hover:bg-black hover:text-white"
                 >
                   {has(listing.id) ? 'In cart, view cart' : 'Add to cart'}
                 </button>
+                </div>
                 {/* Putting something in the cart changed one line of the page
                     and changed it between two frames. It arrives now, and it
                     is announced: role="status" so the confirmation reaches a
@@ -574,19 +565,19 @@ export function ProductPage() {
             )}
           </div>
 
-          {/* Under the buttons and the only thing there. Left-aligned and
-              set as one short paragraph beside the mark: centred over four
-              lines it took as much room as the buttons it follows, which is
-              more weight than a reassurance needs. */}
+          {/* Under the buttons and the only thing there. A promise this
+              page keeps in one line: the long version ran to three lines in
+              a bordered box and took up as much of the column as the buy
+              buttons above it, which is more weight than a reassurance
+              needs. The detail is a click away and always was. */}
           <Link
             to="/buyer-protection"
-            className="group mt-4 flex items-start gap-3 border border-black/20 px-4 py-3 transition-colors hover:border-black"
+            className="group mt-4 flex items-center gap-2.5 border border-black/15 px-3 py-2.5 transition-colors hover:border-black"
           >
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-            <span className="text-xs leading-relaxed">
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+            <span className="text-xs leading-snug">
               <span className="font-bold">Buyer Protection.</span>{' '}
-              Not as described, or the wrong item? Tell us within 7 days of delivery and you get a full refund.{' '}
-              <span className="font-bold underline underline-offset-2 decoration-black/30 group-hover:decoration-black">How it works</span>
+              Not as described? Full refund within 7 days.
             </span>
           </Link>
 
@@ -603,11 +594,37 @@ export function ProductPage() {
             )}
             <dt>Size</dt>
             <dd className="font-bold">{listing.size_type || 'One size'}</dd>
+            {fitsLike && (
+              <>
+                <dt>Fits like</dt>
+                <dd className="font-bold">{fitsLike}</dd>
+              </>
+            )}
+            {condition && (
+              <>
+                <dt>Condition</dt>
+                <dd>
+                  {/* The word first, then the bars. The name is the thing
+                      being read, and the bars rank it; the other way round
+                      made you decode a mark before you knew what it measured. */}
+                  <span className="flex items-center gap-2">
+                    <Link to="/conditions-guide" className="font-bold underline underline-offset-4 decoration-black/30 hover:decoration-black">
+                      {condition.name}
+                    </Link>
+                    <ConditionBars condition={listing.condition} size="md" />
+                  </span>
+                  <span className="block leading-relaxed">{condition.desc}</span>
+                </dd>
+              </>
+            )}
             {/* MODEL.md §8: "it did not fit" is the biggest single reason
-                used clothing comes back, so the numbers sit in the facts
-                list, under the size they qualify, rather than in a section of
-                their own below the buttons. Inches first; stored in
-                centimetres. */}
+                used clothing comes back, so the numbers sit in the facts list
+                rather than in a section of their own below the buttons. They
+                come after the one-word facts above, which are scanned, and
+                before the rest: a table of numbers read against something you
+                already own is a different act of reading, and putting it
+                between Size and Fits like pushed the words apart. Inches
+                first; stored in centimetres. */}
             {measurements.length > 0 && (
               <>
                 <dt>Measurements</dt>
@@ -691,23 +708,6 @@ export function ProductPage() {
                 </dd>
               </>
             )}
-            {fitsLike && (
-              <>
-                <dt>Fits like</dt>
-                <dd className="font-bold">{fitsLike}</dd>
-              </>
-            )}
-            {condition && (
-              <>
-                <dt>Condition</dt>
-                <dd>
-                  <Link to="/conditions-guide" className="font-bold underline underline-offset-4 decoration-black/30 hover:decoration-black">
-                    {condition.name}
-                  </Link>
-                  <span className="block leading-relaxed">{condition.desc}</span>
-                </dd>
-              </>
-            )}
             {/* Only ever a positive: an item without the confirmation simply
                 has no Authenticity row, never a "not confirmed" one. */}
             {listing.authenticity_confirmed && (
@@ -730,7 +730,10 @@ export function ProductPage() {
             <section id="flaws" className="mt-10 flex scroll-mt-32 flex-col gap-3">
               <h2 className="text-[15px] font-bold">Item description</h2>
               {listing.description && (
-                <p className="text-sm leading-relaxed whitespace-pre-line">{listing.description}</p>
+                // The vendor's own formatting, from the same renderer the
+                // editor previews with. Markers only, never HTML: see
+                // lib/richText.
+                <RichText source={listing.description} />
               )}
               {listing.has_flaws && listing.flaws_description && (
                 <p className="text-sm leading-relaxed">
@@ -788,16 +791,26 @@ export function ProductPage() {
       {youMayLike.length > 0 && (
         <section className="mt-16 sm:mt-24 pt-10 sm:pt-12 border-t border-black/5">
           <div className="flex items-end justify-between gap-4 mb-8">
-            <h2 className="text-2xl sm:text-3xl font-black tracking-tighter uppercase leading-none">You might like</h2>
+            <h2 className="text-2xl sm:text-3xl font-black tracking-tighter uppercase leading-none">More like this</h2>
             <Link to="/browse" className="shrink-0 text-[11px] font-black uppercase tracking-[0.2em] border-b-2 border-black pb-1">
               View All
             </Link>
           </div>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-10">
+          {/* A row you push, not a grid that stops at four. On one-of-one
+              stock the next thing someone wants is rarely in the first four.
+              The bar under it is the affordance: cards running off the edge
+              are only a hint, and on macOS the browser's own bar stays hidden
+              until the scroll it was meant to invite. */}
+          <ScrollRow label="More like this">
             {youMayLike.map((l) => (
-              <ListingCard key={l.id} listing={l} />
+              <li
+                key={l.id}
+                className="w-[46%] sm:w-[31%] lg:w-[23%] xl:w-[19%] shrink-0 snap-start"
+              >
+                <ListingCard listing={l} />
+              </li>
             ))}
-          </div>
+          </ScrollRow>
         </section>
       )}
 

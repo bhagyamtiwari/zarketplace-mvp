@@ -281,9 +281,28 @@ function buildTags(l: PublicListing, total: number, canonical: string): string {
   ].join('\n    ');
 }
 
+/**
+ * The vendor's description is stored with a few markers in it (## heading,
+ * ### subheading, **bold**, *italic*): see src/lib/richText. A crawler and a
+ * shopping feed cannot show formatting, so they get the words without them.
+ *
+ * A copy, not an import: api/ is outside the app's tsconfig and ships with no
+ * module graph. Keep it in step with richTextToPlain in src/lib/richText.
+ */
+function plainDescription(src: string): string {
+  return src
+    .replace(/\r\n/g, '\n')
+    .replace(/^#{2,3} /gm, '')
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/\*(.+?)\*/g, '$1')
+    .trim();
+}
+
 // What the item page says, in plain HTML, for anything that reads the first
 // response and does not run the app (the AI crawlers among them). Replaces
 // the homepage's summary; a browser running the app never shows it.
+
+
 function buildSummary(l: PublicListing, total: number): string {
   const name = itemName(l.title, l.brand);
   const size = l.size_type?.trim() || l.size?.trim() || null;
@@ -296,7 +315,7 @@ function buildSummary(l: PublicListing, total: number): string {
   const parts = [
     `<h1>${escapeHtml(itemMetaTitle(name, size))}</h1>`,
     facts ? `<p>${escapeHtml(facts)}.</p>` : '',
-    l.description?.trim() ? `<p>${escapeHtml(l.description.trim())}</p>` : '',
+    l.description?.trim() ? `<p>${escapeHtml(plainDescription(l.description))}</p>` : '',
     l.has_flaws && l.flaws_description?.trim() ? `<p>Flaw: ${escapeHtml(l.flaws_description.trim())}</p>` : '',
     '<p>Sold and shipped by zarketplace. Every item is checked at our hub against its listing before it ships, and every order is covered by Buyer Protection.</p>',
     '<p><a href="/">Shop more pre-owned clothing</a></p>',

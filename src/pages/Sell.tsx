@@ -24,7 +24,7 @@ import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { motion, AnimatePresence } from 'motion/react';
 import { DUR, EASE, fadeRise, stepForward } from '../lib/motion';
-import { Loader2, Check, X, Plus, ChevronLeft, ChevronRight, ChevronDown, AlertTriangle, ShieldCheck } from 'lucide-react';
+import { Loader2, Check, X, Plus, ChevronLeft, ChevronRight, ChevronDown, ShieldCheck } from 'lucide-react';
 import { ui } from '../lib/ui';
 import { useAuth } from '../lib/auth';
 import { RequireAuth } from '../components/RequireAuth';
@@ -33,6 +33,7 @@ import { trackEvent } from '../lib/analytics';
 import { CONDITIONS } from '../lib/condition';
 import { log } from '../lib/log';
 import { scrollToTop } from '../lib/scrollToTop';
+import { RichTextArea } from '../components/RichTextArea';
 import { normalizePhoto } from '../lib/images';
 import { uploadListingPhoto } from '../lib/listingPhotos';
 import { usePhotoDrop } from '../lib/photoDrop';
@@ -42,7 +43,10 @@ import { resolvePincode } from '../lib/pincode';
 import { cn, formatCurrency } from '../lib/utils';
 import { CATEGORY_SIZES } from '../lib/sizes';
 
-const slog = log('sell');
+import { findOverlaps, blockingOverlap } from '../lib/descriptionOverlap';
+import { ConditionBars } from '../components/ConditionBars';
+
+import { ErrorText } from '../components/ErrorText';const slog = log('sell');
 
 // Standard, pragmatic email regex. Same one the auth modal uses.
 const EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
@@ -62,7 +66,9 @@ const PUBLISH_CONFIRMATIONS: Array<{ key: string; label: string }> = [
   // and both look identical to us until a courier arrives at an empty door.
   {
     key: 'heldReady',
-    label: 'If I accept an offer, I will keep this item packed and unworn, in the condition I described, and will not sell it anywhere else until it is bought or I withdraw it.',
+    // "in the condition I described" came out: the accuracy line above
+    // already carries that, and this one is the longest thing on the step.
+    label: 'If I accept an offer, I will keep this item packed and unworn, and will not sell it anywhere else, until it is bought or I withdraw it.',
   },
 ];
 
@@ -103,7 +109,7 @@ const WHAT_HAPPENS_NEXT: Array<{ title: string; points: string[] }> = [
   {
     title: 'When it is bought, we send you a free prepaid label',
     points: [
-      'By email or WhatsApp. A courier collects it from your door, usually within 48 hours.',
+      'By email or WhatsApp. A courier collects it from your door, usually within 48 to 72 hours.',
       'Hand it over within 5 days, and send the exact item in your photos.',
     ],
   },
@@ -154,14 +160,14 @@ const REQUIRED_PHOTOS = PHOTO_SLOTS.filter((p) => p.required).length;
 // see on used clothing, and consistency comes from processing at upload, not
 // from the vendor's camera.
 //
-// But three specific failures do make an item unsellable, and they are named
-// rather than implied. "Clean, well lit photos" means nothing to someone who
-// has never shot a garment; "no feet in the frame" is unmissable.
-const PHOTO_DONTS: string[] = [
-  'Shot on a cluttered floor or an unmade bed',
-  'Mirror selfies, especially with your feet in the frame',
-  'Yellow indoor light at night',
-];
+// The three failures that make an item unsellable were listed here in words
+// as well as shown in the examples: "Shot on a cluttered floor or an unmade
+// bed" directly under a photograph captioned "Not crumpled in dim light", and
+// so on for all three. One screen, the same three points twice, which is what
+// made this step read as unedited. The photographs carry it; a caption under
+// the thing itself beats a bullet about it. The promise the heading made,
+// that we ask again rather than turn the item down, moved into the sentence
+// at the gate where it is actually reassuring someone.
 
 // What we are in the market for, said before the form rather than discovered
 // at the category dropdown three steps in. MODEL.md section 1: streetwear,
@@ -175,25 +181,24 @@ const PHOTO_DONTS: string[] = [
 // pieces nobody predicted, so this says what we want and leaves the reject to
 // a human.
 const WHAT_WE_BUY: string[] = [
-  'Branded and oversized t-shirts',
-  'Hoodies and sweatshirts',
+  'T-shirts, hoodies and sweatshirts',
   'Jackets and outerwear',
-  'Branded pants, denim and cargos',
+  'Denim, pants and cargos',
   'Sneakers',
-  'Vintage and archival designer',
+  'Vintage and designer',
 ];
 
 const WHAT_WE_DONT_BUY: string[] = [
   'Ethnic and formal wear',
   'Unbranded fast fashion',
-  'Replicas and first copies',
-  'Anything worn out or heavily damaged',
+  'Replicas',
+  'Worn out or badly damaged',
 ];
 
 // Named, because "streetwear" is a word people read as whatever happens to be
-// in their own wardrobe.
-const BRANDS_WE_WANT =
-  "Nike, Adidas, Puma, Ralph Lauren, Carhartt, St\u00fcssy, Supreme, Levi's, Tommy Hilfiger, The North Face";
+// in their own wardrobe. Seven, not ten: the three that came off were the
+// ones nobody needed telling about.
+const BRANDS_WE_WANT = 'Nike, Adidas, Puma, Ralph Lauren, Carhartt, St\u00fcssy, Supreme';
 
 // MODEL.md §8: "it didn't fit" is the biggest single cause of returns in used
 // clothing, and a tag size does not prevent it. A vintage L and a modern L are
@@ -295,6 +300,9 @@ const PHOTO_SLOT_LABELS = PHOTO_SLOTS.map((p) => p.label);
 
 // Highest-priority rule: one listing = one physical item. Checked
 // case-insensitively across title/brand/description.
+// Measured over the live catalogue: 56 of 111 descriptions repeat something a
+// column already holds, and 24 grade the condition differently from the grade
+// we chose. The check lives in src/lib/descriptionOverlap.ts with its tests.
 const BANNED_PHRASES = [
   'available in all sizes', 'all sizes available', 'multiple colours available',
   'multiple colors available', 'dm for other colors', 'dm for other colours',
@@ -340,7 +348,11 @@ const MAX_IMAGES = PHOTO_SLOTS.length;
 // Three steps. The last one used to be "Condition & price" and no longer holds
 // a price: a vendor names no number at all now, so the step carries condition,
 // how the item reaches us, and the two confirmations.
-const STEP_LABELS = ['Photos', 'Description', 'Condition'];
+// 'Details', not 'Description'. The middle step holds the item details, the
+// measurements, the description and two optional numbers, so naming the whole
+// step after one of its fields put the stepper and the step's own first
+// heading in disagreement on the same screen.
+const STEP_LABELS = ['Photos', 'Details', 'Condition'];
 
 type Declarations = Record<string, boolean>;
 
@@ -416,6 +428,15 @@ export function SellInner({ initialStep = 0 }: { initialStep?: number } = {}) {
   const uploadsRef = React.useRef(new Map<File, Promise<string>>());
   // Photos whose upload has finished, so each one can show it is ready.
   const [uploaded, setUploaded] = React.useState<Set<File>>(() => new Set());
+  // The photo examples have been read and acknowledged. Here rather than in
+  // PhotosStep because it also decides whether the form shows Back and
+  // Continue: until the gate is answered there is nowhere to continue to.
+  // Someone who already has photos on the step has been through it.
+  const [photoRulesRead, setPhotoRulesRead] = React.useState(false);
+  // Answering the gate swaps a tall preface for the upload slots. Without
+  // this you are left wherever the button was, which is most of a screen
+  // below the first empty box.
+  const readPhotoRules = () => { setPhotoRulesRead(true); scrollToTop(); };
   const uploadPhoto = React.useCallback((file: File): Promise<string> => {
     const existing = uploadsRef.current.get(file);
     if (existing) return existing;
@@ -666,12 +687,17 @@ export function SellInner({ initialStep = 0 }: { initialStep?: number } = {}) {
           : `${Math.floor(MAX_CM[tooBig.key] / CM_PER_INCH)} in`;
         return `That ${tooBig.label.toLowerCase()} measurement is over ${limit}. Check the number and the unit.`;
       }
-      if (description.trim().length < 20) return 'Add a description: a sentence or two on the brand, material, condition and when to wear it.';
+      if (description.trim().length < 20) return 'Add a description: a sentence or two on the material, the cut and how it wears.';
       const banned = findBannedPhrase(`${title} ${brand} ${description}`);
       if (banned) return `Remove "${banned}" - each listing is one item, not a batch or store catalogue.`;
     }
     if (s === 2) {
       if (!condition) return 'Choose a condition.';
+      // Only checkable here: the description is written a step earlier, before
+      // a grade exists to disagree with. A listing that grades itself twice is
+      // what a "not as described" claim is made of, so this one stops a submit.
+      const clash = blockingOverlap({ description, condition, brand });
+      if (clash) return `${clash.message} Go back a step to edit it.`;
       if (hasFlaws === null) return 'Say whether this item has any flaws.';
       if (confirmsAuthentic === null) return 'Say whether this item is confirmed authentic.';
       if (hasFlaws && !flawsDescription.trim()) return 'Describe the flaw, or answer No.';
@@ -895,7 +921,7 @@ export function SellInner({ initialStep = 0 }: { initialStep?: number } = {}) {
                 vendor who has started adding photos should not lose them to
                 a question. */}
             <Link to="/how-it-works" target="_blank" rel="noopener" className={cn(ui.link, 'self-start text-sm font-bold')}>
-              Click here to learn about how selling works
+              How selling works
             </Link>
           </div>
         )}
@@ -962,6 +988,8 @@ export function SellInner({ initialStep = 0 }: { initialStep?: number } = {}) {
                 onRemove={(i) => { setPhotoNote(null); removeImage(i); }}
                 adding={adding}
                 note={photoNote}
+                understood={photoRulesRead || photos.length > 0}
+                onUnderstood={readPhotoRules}
               />
             )}
 
@@ -1055,7 +1083,7 @@ export function SellInner({ initialStep = 0 }: { initialStep?: number } = {}) {
         )}
 
         {stepError && (
-          <p className={cn(ui.error, 'mt-6')}>{stepError}</p>
+          <ErrorText className="mt-6">{stepError}</ErrorText>
         )}
 
         {uploadProgress && (
@@ -1078,7 +1106,10 @@ export function SellInner({ initialStep = 0 }: { initialStep?: number } = {}) {
             Back holds its slot on step 0 rather than disappearing, so the
             primary action does not jump sideways between the first step and
             the second. */}
-        <div className="mt-12 flex flex-col gap-4">
+        {/* Hidden, not disabled, while the photo gate is unanswered: a
+            greyed-out Continue invites a click on a thing that cannot work,
+            and the gate's own button is the only way forward from there. */}
+        <div className={cn('mt-12 flex flex-col gap-4', step === 0 && !(photoRulesRead || photos.length > 0) && 'hidden')}>
           <div className="flex items-stretch gap-3">
             <button
               type="button"
@@ -1172,12 +1203,13 @@ export function SellSubmitted({ onItems, onAnother }: { onItems: () => void; onA
 
 // A select that looks like the inputs beside it and still says it opens:
 // the native control (so the phone's own picker), with the arrow drawn back.
-function SelectBox({ value, onChange, disabled, children }: {
-  value: string; onChange: (v: string) => void; disabled?: boolean; children: React.ReactNode;
+function SelectBox({ id, value, onChange, disabled, children }: {
+  id?: string; value: string; onChange: (v: string) => void; disabled?: boolean; children: React.ReactNode;
 }) {
   return (
     <div className="relative">
       <select
+        id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}
@@ -1227,8 +1259,7 @@ function WhatWeBuy() {
         </div>
       </div>
       <Note>
-        Brands that do well here: {BRANDS_WE_WANT}. If you are not sure whether something
-        fits, send it anyway and we will tell you.
+        Brands that do well here: {BRANDS_WE_WANT}. Not sure? Submit it and we will tell you.
       </Note>
     </div>
   );
@@ -1240,24 +1271,32 @@ function WhatWeBuy() {
 // written rules rather than to a row of broken-image icons, and BT can add
 // the assets one at a time without a code change each time.
 //
-// Men's and women's examples both, because "a good photo" is read against
-// whatever the vendor owns, and the men-only set quietly suggested we only
-// want menswear.
+// Two sets of three, -m and -w. A good photo is read against whatever the
+// vendor owns, and one set alone quietly says which wardrobe we are after.
+// Both good shots lead, so the first thing on the step is what to do rather
+// than four ways of getting it wrong.
 //
-// Served from public/seller-photos as 800px jpgs. The originals were 1254px
-// PNGs at about 2 MB each, which is a fifth of the whole page budget spent on
-// three thumbnails that render at roughly 150px.
+// Served from public/seller-photos as 800px jpgs: the women's originals are
+// ~1240px PNGs at about 2 MB each, which is a fifth of the page budget spent
+// on thumbnails that render at roughly 150px.
 //
-// The -w entries are the women's set, not shot yet. They are listed now so
-// that dropping the files in is the whole job.
+// Sentences, and short enough to sit on one line under a third of the
+// column.
+const PHOTOROOM_URL = 'https://www.photoroom.com/tools/background-remover';
+
 const PHOTO_EXAMPLES: Array<{ src: string; caption: string; good: boolean }> = [
-  { src: '/seller-photos/photo-good.jpg', caption: 'Flat, daylight, whole item in frame', good: true },
-  { src: '/seller-photos/photo-good-w.jpg', caption: 'Flat, daylight, whole item in frame', good: true },
-  { src: '/seller-photos/photo-bad-clutter.jpg', caption: 'Crumpled on a bed, dim yellow light', good: false },
-  { src: '/seller-photos/photo-bad-clutter-w.jpg', caption: 'Clutter in the frame', good: false },
-  { src: '/seller-photos/photo-bad-selfie.jpg', caption: 'Mirror selfie, feet in the frame', good: false },
-  { src: '/seller-photos/photo-bad-selfie-w.jpg', caption: 'Mirror selfie, feet in the frame', good: false },
-  { src: '/seller-photos/photo-bad-hanger.jpg', caption: 'Hanging twisted on a door', good: false },
+  // Good, the four ways it goes wrong, good. A garment at a time: the grey
+  // jacket right and then twice wrong, then the cream hoodie twice wrong and
+  // then right. Grouping both good ones together read as a gallery of two
+  // nice photographs followed by a telling-off; this way each garment is
+  // shot well and badly in front of you, and the row opens and closes on
+  // what we actually want.
+  { src: '/seller-photos/photo-good-m.jpg', caption: 'Lay it flat in daylight.', good: true },
+  { src: '/seller-photos/photo-bad-clutter-m.jpg', caption: 'Not crumpled in dim light.', good: false },
+  { src: '/seller-photos/photo-bad-selfie-m.jpg', caption: 'Not a mirror selfie.', good: false },
+  { src: '/seller-photos/photo-bad-bed-w.jpg', caption: 'Not among other things.', good: false },
+  { src: '/seller-photos/photo-bad-selfie-w.jpg', caption: 'Not worn, not in a mirror.', good: false },
+  { src: '/seller-photos/photo-good-w.jpg', caption: 'Plain background, whole item.', good: true },
 ];
 
 // "We will ask again", not "we will reject you". MODEL.md section 9 rejects
@@ -1276,10 +1315,14 @@ function PhotoExamples() {
   return (
     <div className="flex flex-col gap-5">
       {shown.length > 0 && (
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {shown.map((ex) => (
             <figure key={ex.src} className="flex flex-col gap-2">
-              <div className="relative aspect-square w-full overflow-hidden bg-zinc-50">
+              {/* 3:4, not square. BrandKit fixes the product ratio at 3:4
+                  portrait, the upload slots below are 3:4, and every card in
+                  the shop is 3:4, so an example shown square was teaching the
+                  wrong frame in the one place we are teaching the frame. */}
+              <div className="relative aspect-[3/4] w-full overflow-hidden bg-zinc-50">
                 <img
                   src={ex.src}
                   alt={ex.caption}
@@ -1293,34 +1336,33 @@ function PhotoExamples() {
                     ex.good ? 'bg-black text-white' : 'bg-white text-black',
                   )}
                 >
-                  {ex.good ? 'Yes' : 'No'}
+                  {ex.good ? 'Good' : 'Bad'}
+                </span>
+                <span
+                  aria-hidden
+                  className="absolute top-2 right-2 flex h-6 w-6 items-center justify-center rounded-full text-white"
+                  style={{ backgroundColor: ex.good ? '#00875A' : '#C62828' }}
+                >
+                  {ex.good
+                    ? <Check className="h-3.5 w-3.5" strokeWidth={3.5} />
+                    : <X className="h-3.5 w-3.5" strokeWidth={3.5} />}
                 </span>
               </div>
-              <figcaption className="text-xs leading-snug">{ex.caption}</figcaption>
+              <figcaption className="text-xs leading-snug text-center">{ex.caption}</figcaption>
             </figure>
           ))}
         </div>
       )}
-      <div className="flex flex-col gap-2">
-        <span className="text-[11px] font-black uppercase tracking-[0.3em]">
-          We will ask for new photos if
-        </span>
-        <ul className="flex flex-col gap-2">
-          {PHOTO_DONTS.map((item) => (
-            <li key={item} className="flex gap-2.5 text-sm leading-snug">
-              <X aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={3} />
-              {item}
-            </li>
-          ))}
-        </ul>
-      </div>
     </div>
   );
 }
 
-function FieldLabel({ children, optional }: { children: React.ReactNode; optional?: boolean }) {
+// htmlFor is optional: several of these head a group of buttons (Who is it
+// for?, Category, Size) rather than a single control, and those need a
+// labelled group instead, which is a bigger change than naming a field.
+function FieldLabel({ children, optional, htmlFor }: { children: React.ReactNode; optional?: boolean; htmlFor?: string }) {
   return (
-    <label className={cn('flex items-baseline gap-2', ui.label)}>
+    <label htmlFor={htmlFor} className={cn('flex items-baseline gap-2', ui.label)}>
       {children}
       {optional && <span className="font-normal">(optional)</span>}
     </label>
@@ -1342,7 +1384,10 @@ function SectionHeading({ children, note }: { children: React.ReactNode; note?: 
   return (
     <div className="flex flex-col gap-1.5">
       <h3 className={ui.sectionTitle}>{children}</h3>
-      {note && <p className="text-sm font-normal leading-relaxed text-black measure">{note}</p>}
+      {/* No width of its own. This was capped at .measure while ui.help
+          under the very next field ran the full column, so Item details and
+          Description disagreed about where the text stops. */}
+      {note && <p className="text-sm font-normal leading-relaxed text-black">{note}</p>}
     </div>
   );
 }
@@ -1451,7 +1496,7 @@ function usePhotoReorder(count: number, onMove: (from: number, to: number) => vo
   return { dragging, handlers };
 }
 
-function PhotosStep({ photos, onAdd, onDropFiles, onRemove, onUseOriginal, onMove, adding, note, ready }: {
+function PhotosStep({ photos, onAdd, onDropFiles, onRemove, onUseOriginal, onMove, adding, note, ready, understood, onUnderstood }: {
   photos: SellPhoto[];
   /** Per photo: already uploaded, so Submit will not wait on it. */
   ready: boolean[];
@@ -1462,6 +1507,10 @@ function PhotosStep({ photos, onAdd, onDropFiles, onRemove, onUseOriginal, onMov
   onMove: (from: number, to: number) => void;
   adding: boolean;
   note: string | null;
+  /** The examples have been read. Held by the form: it hides Back and
+      Continue until then, so the gate is the only thing on the screen. */
+  understood: boolean;
+  onUnderstood: () => void;
 }) {
   const imagePreviews = photos.map((p) => p.preview);
   const reorder = usePhotoReorder(photos.length, onMove);
@@ -1472,33 +1521,62 @@ function PhotosStep({ photos, onAdd, onDropFiles, onRemove, onUseOriginal, onMov
 
   return (
     <div className="flex flex-col gap-12" {...drop.bind}>
-      {/* One heading and one line. This was a kicker, a headline, three
-          numbered tips, a footnote and a plug for a third-party background
-          remover - six pieces of chrome to say "lay it flat in daylight". The
-          rule that matters, that we never turn an item down over its photos,
-          stays; the scaffolding does not, and we strip backgrounds ourselves. */}
       {/* No heading. This step contains one thing, and the stepper directly
-          above already calls it Photos. Steps 2 and 3 hold several sections
-          each, so those keep their headings.
+          above already calls it Photos.
 
-          Says the quiet part out loud, because vendors otherwise assume their
-          phone photos are the problem and give up. They are not the problem. */}
-      <Note>
-        Daylight, plain background, item flat. Better photos get better offers, so it is
-        worth the ten minutes.{' '}
-        <a
-          href="https://www.photoroom.com/tools/background-remover"
-          target="_blank"
-          rel="noreferrer noopener"
-          className="underline underline-offset-4"
-        >
-          Photoroom
-        </a>{' '}
-        will clean up the background for free.
-      </Note>
+          Past the gate this is the upload slots and the count, nothing else.
+          The examples and a reminder of the rules both used to stay on
+          screen, so answering "Yes, I understand" left you looking at the
+          same page with a sentence removed, reading the argument you had
+          just agreed with for a second time. */}
+      {!understood && <PhotoExamples />}
 
-      <PhotoExamples />
+      {/* A gate, not a tick box buried in a form. The examples are the whole
+          quality control on a listing, and they were scrollable past: people
+          reached the upload slots without having read what we ask for, then
+          sent a mirror selfie and waited a day to be asked again.
 
+          So until it is answered, this is the only thing under the examples.
+          The slot grid, the "0 of 6 uploaded" count and the form's own Back
+          and Continue were all still on screen behind the gate, which both
+          gave away that it could be ignored and had the page counting photos
+          nobody had been invited to add yet.
+
+          Centred, because it is the one action on the screen rather than a
+          field in a column of fields. */}
+      {!understood ? (
+        <div className="flex flex-col gap-8">
+          {/* The examples above have already said what a good photo looks
+              like. This is the ask, not a second description of them. */}
+          <p className="text-sm leading-relaxed">
+            Please take your time over the photos. Bad ones usually mean a lower
+            offer, and better photos lead to better payouts.{' '}
+            <a
+              href={PHOTOROOM_URL}
+              target="_blank"
+              rel="noreferrer noopener"
+              className="font-bold underline underline-offset-4"
+            >
+              Photoroom
+            </a>{' '}
+            clears the background for free.
+          </p>
+
+          {/* What we buy was on the intro page, which a returning vendor goes
+              straight past. Both questions a submission can fail on, is the
+              photograph right and is the item something we take, are answered
+              here on the same screen, before a single upload slot. */}
+          <WhatWeBuy />
+
+          <button
+            type="button"
+            onClick={onUnderstood}
+            className={cn(ui.btnPrimary, 'press-wide self-center')}
+          >
+            Yes, I understand
+          </button>
+        </div>
+      ) : (
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
         {slots.map((i) => {
           const slot = PHOTO_SLOTS[i];
@@ -1587,20 +1665,23 @@ function PhotosStep({ photos, onAdd, onDropFiles, onRemove, onUseOriginal, onMov
           );
         })}
       </div>
+      )}
 
-      <div className="flex flex-col gap-1">
-        {photos.length > 1 && (
-          <p className="text-sm">The first photo is the cover. Drag photos to reorder them{' '}
-            <span className="pointer-fine:hidden">(hold, then drag)</span>, or tap Make cover.</p>
-        )}
-        <p className="text-sm font-bold text-black">
-          {imagePreviews.length}/{MAX_IMAGES} uploaded.
-          {imagePreviews.length < REQUIRED_PHOTOS && ` At least ${REQUIRED_PHOTOS} needed.`}
-        </p>
-        {/* Only where there is a mouse to drag with. */}
-        <p className="hidden text-sm pointer-fine:block">You can also drag photos from your computer onto the boxes.</p>
-        {note && <p role="status" className="text-sm">{note}</p>}
-      </div>
+      {understood && (
+        <div className="flex flex-col gap-1">
+          {photos.length > 1 && (
+            <p className="text-sm">The first photo is the cover. Drag photos to reorder them{' '}
+              <span className="pointer-fine:hidden">(hold, then drag)</span>, or tap Make cover.</p>
+          )}
+          <p className="text-sm font-bold text-black">
+            {imagePreviews.length}/{MAX_IMAGES} uploaded.
+            {imagePreviews.length < REQUIRED_PHOTOS && ` At least ${REQUIRED_PHOTOS} needed.`}
+          </p>
+          {/* Only where there is a mouse to drag with. */}
+          <p className="hidden text-sm pointer-fine:block">You can also drag photos from your computer onto the boxes.</p>
+          {note && <p role="status" className="text-sm">{note}</p>}
+        </div>
+      )}
     </div>
   );
 }
@@ -1629,35 +1710,43 @@ function DetailsStep(props: {
     description, setDescription, paidAmount, setPaidAmount, hopedAmount, setHopedAmount,
     measurements, setMeasurements, unit, setUnit,
   } = props;
+  const uid = React.useId();
   const measures = measurementsFor(selectedCategory);
   const guide = MEASURE_GUIDES[selectedCategory] ?? null;
+  // No condition on this step, so nothing here can contradict a grade yet.
+  // Two notes at a time: a wall of them reads as a telling-off.
+  const overlaps = React.useMemo(
+    () => findOverlaps({ description, brand }).slice(0, 2),
+    [description, brand],
+  );
 
   return (
     <div className="flex flex-col gap-12">
-      <div className="flex items-start gap-3 border-l-2 border-black pl-5">
-        <AlertTriangle className="h-4 w-4 text-black mt-0.5 shrink-0" />
-        <p className="text-sm font-normal leading-relaxed text-black">
-          One item per form. If you have five of the same thing, send them as five
-          separate submissions, because we price and buy each one on its own.
-        </p>
-      </div>
-
+      {/* The one-item rule sits on this heading rather than in a warning
+          panel above the whole step. It was the first thing on the step and
+          the loudest, an alert triangle over a rule that applies to almost
+          nobody, above the first field. Here it is attached to the fields
+          where the rule is actually broken, which is also where the
+          banned-phrase check reads from: "3 hoodies bundle" is typed into
+          What is it. */}
       <div className="flex flex-col gap-6">
-        <SectionHeading>Item details</SectionHeading>
+        <SectionHeading note="One item per form. Five of the same thing means five submissions: we price each one on its own.">
+          Item details
+        </SectionHeading>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-8">
           <div className="flex flex-col gap-3">
-            <FieldLabel>What is it?</FieldLabel>
-            <input value={title} onChange={(e) => setTitle(e.target.value)} type="text" placeholder="e.g. Vintage 90s Biker Jacket"
+            <FieldLabel htmlFor={`${uid}-title`}>What is it?</FieldLabel>
+            <input id={`${uid}-title`} value={title} onChange={(e) => setTitle(e.target.value)} type="text" placeholder="e.g. Vintage 90s Biker Jacket"
               className={ui.input} />
           </div>
           <div className="flex flex-col gap-3">
-            <FieldLabel>Brand</FieldLabel>
-            <input value={brand} onChange={(e) => setBrand(e.target.value)} type="text" placeholder="e.g. Levi's"
+            <FieldLabel htmlFor={`${uid}-brand`}>Brand</FieldLabel>
+            <input id={`${uid}-brand`} value={brand} onChange={(e) => setBrand(e.target.value)} type="text" placeholder="e.g. Levi's"
               className={ui.input} />
           </div>
           <div className="flex flex-col gap-3">
-            <FieldLabel>Who is it for?</FieldLabel>
-            <SelectBox value={gender} onChange={setGender}>
+            <FieldLabel htmlFor={`${uid}-gender`}>Who is it for?</FieldLabel>
+            <SelectBox id={`${uid}-gender`} value={gender} onChange={setGender}>
               <option value="">Choose one</option>
               <option value="Men">Men</option>
               <option value="Women">Women</option>
@@ -1665,8 +1754,8 @@ function DetailsStep(props: {
             </SelectBox>
           </div>
           <div className="flex flex-col gap-3">
-            <FieldLabel>Category</FieldLabel>
-            <SelectBox value={selectedCategory} onChange={(v) => { setSelectedCategory(v); setSizeType(''); }}>
+            <FieldLabel htmlFor={`${uid}-category`}>Category</FieldLabel>
+            <SelectBox id={`${uid}-category`} value={selectedCategory} onChange={(v) => { setSelectedCategory(v); setSizeType(''); }}>
               <option value="">Choose a category</option>
               <option value="Tops">Tops</option>
               <option value="Bottoms">Bottoms</option>
@@ -1676,23 +1765,29 @@ function DetailsStep(props: {
             </SelectBox>
           </div>
           <div className="flex flex-col gap-3">
-            <FieldLabel>Size</FieldLabel>
-            <SelectBox value={sizeType} onChange={setSizeType} disabled={!selectedCategory}>
+            <FieldLabel htmlFor={`${uid}-size`}>Size</FieldLabel>
+            <SelectBox id={`${uid}-size`} value={sizeType} onChange={setSizeType} disabled={!selectedCategory}>
               <option value="">{selectedCategory ? 'Choose a size' : 'Choose a category first'}</option>
               {selectedCategory && CATEGORY_SIZES[selectedCategory]?.map((t) => (<option key={t} value={t}>{t}</option>))}
             </SelectBox>
           </div>
           <div className="flex flex-col gap-3">
-            <FieldLabel optional>Size detail</FieldLabel>
-            <input value={sizeDetail} onChange={(e) => setSizeDetail(e.target.value)} type="text" placeholder="e.g. 34x30 or Oversized fit"
+            <FieldLabel htmlFor={`${uid}-sizedetail`} optional>Size detail</FieldLabel>
+            <input id={`${uid}-sizedetail`} value={sizeDetail} onChange={(e) => setSizeDetail(e.target.value)} type="text" placeholder="e.g. 34x30 or Oversized fit"
               className={ui.input} />
           </div>
         </div>
+      </div>
 
-        {/* Measurements. Placed with the item details rather than hidden behind
-            a toggle, because a listing without them is the one most likely to
-            come back. The "how" line under each field is there because most
-            people have genuinely never measured a garment before. */}
+      {/* Measurements and Description are sections in their own right, beside
+          Item details rather than inside it. They were nested in its group, so
+          two h3s sat inside a third one's block at 24px while the section
+          after them got 48px: a flat hierarchy drawn as a nested one, and the
+          reason the step read as one long undifferentiated column.
+
+          Not hidden behind a toggle, because a listing without measurements is
+          the one most likely to come back. The "how" line under each field is
+          there because most people have genuinely never measured a garment. */}
         {(measures.required.length > 0 || measures.optional.length > 0) && (
           <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-end justify-between gap-3">
@@ -1758,7 +1853,7 @@ function DetailsStep(props: {
                   const isRequired = measures.required.some((r) => r.key === m.key);
                   return (
                     <div key={m.key} className="flex flex-col gap-3">
-                      <FieldLabel optional={!isRequired}>
+                      <FieldLabel htmlFor={`${uid}-m-${m.key}`} optional={!isRequired}>
                         {m.step != null && guide && (
                           // Same mark as the drawing: a filled black circle with
                           // the number reversed out. Hidden from screen readers,
@@ -1774,6 +1869,7 @@ function DetailsStep(props: {
                       </FieldLabel>
                       <div className="flex items-baseline gap-2">
                         <input
+                          id={`${uid}-m-${m.key}`}
                           type="number" inputMode="decimal" min="1" step="any"
                           value={measurements[m.key] ?? ''}
                           onChange={(e) => setMeasurements((prev) => ({ ...prev, [m.key]: e.target.value }))}
@@ -1788,27 +1884,58 @@ function DetailsStep(props: {
                 })}
               </div>
             </div>
-            <TrustNote full>
-              Tag sizes aren't always accurate, especially on vintage. Measurements are what
-              stop someone buying the wrong thing and sending it back.
-            </TrustNote>
-          </div>
-        )}
-
-        {/* Required: it becomes the listing's description, and buyers ask
-            about material and season more than anything else a photo leaves
-            out. */}
-        <div className="flex flex-col gap-3">
-          <FieldLabel>Description</FieldLabel>
-          <p className={ui.help}>
-            Mention the brand, material, condition, when to wear it, and anything a buyer should
-            know. Feel free to use AI to help you write it. The more we know, the closer our offer
-            lands.
-          </p>
-          <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={5}
-            placeholder="e.g. Heavyweight cotton hoodie, fits true to size. Made for winter layering. Light fading on the cuffs."
-            className="w-full border border-black/20 p-4 text-sm focus:border-black focus:outline-none resize-none transition-colors placeholder:text-black/35" />
+          <TrustNote full>
+            Tag sizes are not always accurate, especially on vintage. Measurements are what
+            stop someone buying the wrong thing and sending it back.
+          </TrustNote>
         </div>
+      )}
+
+      {/* Required: it becomes the listing's description, and buyers ask
+          about material and season more than anything else a photo leaves
+          out.
+
+          This used to ask for "the brand, material, condition", and the brand
+          is the field two rows up while the condition is the next step.
+          Asking for them here is why half the catalogue says everything twice
+          and a fifth of it grades the same item two different ways. The ask
+          now names only what no column can hold.
+
+          The heading IS the label. Every other section on this step is headed
+          by an h3 and this one was headed by a field label, which is what
+          made it look like a stray field hanging off the end of Item details.
+          A label inside the h3 gives it the same weight as its neighbours and
+          still points at the textarea. */}
+      <div className="flex flex-col gap-3">
+        <h3 className={ui.sectionTitle}>
+          <label htmlFor={`${uid}-description`}>Description</label>
+        </h3>
+        {/* Two lines, not five. The long version spent three of them
+            explaining which fields exist and where they appear on the page,
+            which is the form's job and not this paragraph's. */}
+        <p className={ui.help}>
+          The material, the cut, how it wears, where you got it. The more we know, the
+          closer our offer lands.
+        </p>
+        <RichTextArea
+          id={`${uid}-description`}
+          value={description}
+          onChange={setDescription}
+          rows={6}
+          placeholder="e.g. Heavy loopback cotton, cut boxy through the body. Bought in Tokyo in 2019 and worn through two winters."
+        />
+          {/* Live, specific and never in the way: each note quotes the words it
+              found and says what to do. None of these stops a submit. The one
+              that does, a description grading the item differently from the
+              grade chosen, can only be checked on the step that holds the
+              grade. */}
+        {overlaps.length > 0 && (
+          <ul className="flex flex-col gap-2 border-l-2 border-black/15 pl-4">
+            {overlaps.map((o) => (
+              <li key={o.kind} className="text-sm leading-relaxed text-black/60">{o.message}</li>
+            ))}
+          </ul>
+        )}
       </div>
 
       {/* Both optional, both non-binding, and neither is a price.
@@ -1829,15 +1956,19 @@ function DetailsStep(props: {
           and deliberately does not carry either. They are never an input to
           the offer engine. */}
       <div className="flex flex-col gap-6">
-        <SectionHeading note="Both optional. Skip them and nothing changes.">
+        {/* No note on the heading. It said "both optional, skip them and
+            nothing changes", which the (optional) on each field and the
+            TrustNote under them both already say, so it was the third time
+            in one screen. */}
+        <SectionHeading>
           Two things we are curious about
         </SectionHeading>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-8">
           <div className="flex flex-col gap-3">
-            <FieldLabel optional>What you paid for it</FieldLabel>
+            <FieldLabel htmlFor={`${uid}-paid`} optional>What you paid for it</FieldLabel>
             <div className="flex items-baseline gap-2">
               <span className="text-sm">Rs.</span>
-              <input
+              <input id={`${uid}-paid`}
                 type="number" inputMode="numeric" min="0" max="1000000" step="1"
                 value={paidAmount}
                 onChange={(e) => setPaidAmount(e.target.value)}
@@ -1847,10 +1978,10 @@ function DetailsStep(props: {
             </div>
           </div>
           <div className="flex flex-col gap-3">
-            <FieldLabel optional>What you were hoping for</FieldLabel>
+            <FieldLabel htmlFor={`${uid}-hoped`} optional>What you were hoping for</FieldLabel>
             <div className="flex items-baseline gap-2">
               <span className="text-sm">Rs.</span>
-              <input
+              <input id={`${uid}-hoped`}
                 type="number" inputMode="numeric" min="0" max="1000000" step="1"
                 value={hopedAmount}
                 onChange={(e) => setHopedAmount(e.target.value)}
@@ -1861,9 +1992,8 @@ function DetailsStep(props: {
           </div>
         </div>
         <TrustNote full>
-          Neither of these affects the offer we make. We work the offer out from what the
-          item is and what it resells for. We ask because it helps us get better at pricing,
-          and because we would rather know what you had in mind.
+          Neither affects your offer. We ask because it helps us price better, and because
+          we would rather know what you had in mind.
         </TrustNote>
       </div>
     </div>
@@ -1896,6 +2026,7 @@ function ConditionStep({
   confirmsAuthentic: boolean | null; setConfirmsAuthentic: (v: boolean) => void;
   flawsDescription: string; setFlawsDescription: (v: string) => void;
 }) {
+  const uid = React.useId();
   return (
     <div className="flex flex-col gap-12">
       <div className="flex flex-col gap-6">
@@ -1909,16 +2040,14 @@ function ConditionStep({
             const chosen = condition === c.name;
             return (
               <button key={c.name} type="button" onClick={() => setCondition(c.name)}
-                className={cn('relative overflow-hidden border p-5 pl-6 text-left transition-colors flex flex-col gap-1.5',
+                className={cn('border p-5 text-left transition-colors flex flex-col gap-1.5',
                   chosen ? 'bg-black text-white border-black' : 'border-black/15 hover:border-black')}>
-                {/* The same rank bar as the guide, in the same ink. On a chosen
-                    card the ladder inverts to white so it stays visible. */}
-                <span
-                  aria-hidden
-                  className="absolute left-0 top-0 h-full w-1"
-                  style={{ backgroundColor: chosen ? '#FFFFFF' : c.rank }}
-                />
-                <span className="flex items-baseline gap-2 text-[15px] font-bold">
+                {/* The same mark the buyer will see on the card, so the
+                    grade a vendor picks here and the bars it becomes are
+                    visibly one thing. White on a chosen card: the tints are
+                    all but invisible on black and their order inverts. */}
+                <span className="flex items-center gap-2 text-[15px] font-bold">
+                  <ConditionBars condition={c.name} size="md" onDark={chosen} />
                   {c.name}
                   <span className="text-sm font-normal">{c.grade}</span>
                 </span>
@@ -1951,8 +2080,8 @@ function ConditionStep({
               className="overflow-hidden sm:order-last sm:col-span-2"
             >
               <div className="flex flex-col gap-3">
-                <FieldLabel>Describe the flaw</FieldLabel>
-                <textarea value={flawsDescription} onChange={(e) => setFlawsDescription(e.target.value)} rows={3}
+                <FieldLabel htmlFor={`${uid}-flaw`}>Describe the flaw</FieldLabel>
+                <textarea id={`${uid}-flaw`} value={flawsDescription} onChange={(e) => setFlawsDescription(e.target.value)} rows={3}
                   placeholder="e.g. small stain on the left cuff, loose stitching on the hem"
                   className="w-full border border-black/20 p-4 text-sm focus:border-black focus:outline-none resize-none transition-colors placeholder:text-black/35" />
                 <TrustNote>Add a close-up in Photos. Undisclosed flaws are what disputes are made of.</TrustNote>
@@ -2005,8 +2134,13 @@ function LastStep({
       {/* Three lines, all load-bearing. One item is the rule that makes a
           listing a listing; accuracy carries flaws and authenticity; and the
           third is the one the patient lane actually runs on. */}
-      <div className="flex flex-col gap-1">
+      {/* gap-6 to the heading like every other section, and nothing between
+          the rows: each one draws its own rule, so a gap put a 4px gutter
+          through the middle of the list and left the heading sitting on top
+          of the first line. */}
+      <div className="flex flex-col gap-6">
         <SectionHeading>Three things to confirm</SectionHeading>
+        <div className="flex flex-col">
         {PUBLISH_CONFIRMATIONS.map((item) => {
           const on = !!declarations[item.key];
           const missing = showRequired && !on;
@@ -2033,6 +2167,7 @@ function LastStep({
             </button>
           );
         })}
+        </div>
       </div>
     </div>
   );
@@ -2080,15 +2215,19 @@ function SellIntro({ onStart }: { onStart: () => void }) {
         ))}
       </ol>
 
-      {/* Before the form, not inside it. Someone holding a saree should learn
-          it is not for us here, rather than after six photo uploads. */}
-      <WhatWeBuy />
+      {/* What we buy moved to the first step of the form, beside the photo
+          examples, so the two things a submission fails on are answered in
+          one place. This page is the four steps and the way in, nothing
+          else.
 
-      <div className="flex flex-col items-center gap-5">
+          Start selling is full width at every size now. It was the only
+          thing on the page you can actually do and it sat centred and
+          auto-width under a list, reading as a footnote to the steps. */}
+      <div className="flex flex-col gap-5">
         <button
           type="button"
           onClick={onStart}
-          className="press w-full sm:w-auto bg-black px-10 py-5 text-xs font-black uppercase tracking-[0.3em] text-white transition-colors hover:bg-zinc-800"
+          className="press-wide w-full bg-black px-10 py-6 text-sm font-black uppercase tracking-[0.3em] text-white transition-colors hover:bg-zinc-800"
         >
           Start selling
         </button>

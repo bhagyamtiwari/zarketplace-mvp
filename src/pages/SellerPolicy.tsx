@@ -16,7 +16,7 @@ import { ProcessFlow, type FlowStep } from '../components/ProcessFlow';
 // fulfillment_config.ship_by_days.
 const SELLING: FlowStep[] = [
   { label: 'Add your item', detail: 'Photos, size and an honest condition.' },
-  { label: 'Accept our offer', detail: 'A fixed amount in rupees. You have 7 days to decide.' },
+  { label: 'Accept our offer', detail: 'Within 24 hours, a fixed amount in rupees. You have 7 days to decide.' },
   { label: 'We collect it', detail: 'When someone buys it, a courier picks it up from your door.' },
   { label: 'Get paid', detail: 'Once it reaches us and passes our check.' },
 ];
@@ -40,16 +40,29 @@ export function SellerPolicy() {
       >
         <div className="flex flex-col gap-4">
           <h1 className="text-4xl sm:text-5xl font-black tracking-tighter uppercase">How Selling Works</h1>
-          <p className="body-longform measure">We buy your item for a fixed amount. You keep it until someone buys it from us.</p>
+          {/* .measure caps at 488px, which is right for a paragraph and wrong
+              for a standfirst: this one sentence broke with "from us." alone
+              on a second line. Wider, and balanced, so where it has to wrap it
+              wraps into two even lines rather than leaving an orphan. */}
+          <p className="body-longform max-w-[36rem] text-balance">We buy your item for a fixed amount. You keep it until someone buys it from us.</p>
         </div>
 
         <ProcessFlow steps={SELLING} />
 
+        {/* One width for the whole page: the shell. A 62ch cap on the prose
+            was tried here and read as a mistake next to a step flow and a
+            panel that both ran to the edge. BrandKit's Measure rule wants the
+            narrower line and does not account for a page whose other elements
+            are full width; where the two disagree, the page agreeing with
+            itself wins. */}
         <div className="flex flex-col gap-12 text-black body-longform">
           <section className="flex flex-col gap-4">
             <h2 className={H2}>Our offer</h2>
             {/* MODEL.md §2: the one permitted framing of what the payout
-                covers. No breakdown, no share of anything, no link to our price. */}
+                covers, quoted. No breakdown, no share of anything, no link to
+                our price. "if it does not sell" is on the COPY_RULES banned
+                list and stands only here, because MODEL.md fixes this sentence
+                word for word. Everywhere else it is "if we have not sold it". */}
             <p>We buy your item outright. Our offer is a fixed amount in rupees, and once you accept it, it does not change, whatever we later sell the item for. This is what we will pay you. We cover shipping both ways, payment processing and handling, and we carry the risk if it does not sell.</p>
           </section>
 
@@ -57,16 +70,16 @@ export function SellerPolicy() {
             <h2 className={H2}>Until someone buys it</h2>
             <ul className={LIST}>
               <li><strong>It stays with you.</strong> Keep it packed, unworn and as you described it, and do not sell it anywhere else.</li>
-              <li><strong>It is on sale for 30 days</strong> from when you accept. If it does not sell, it comes off the site and nothing is owed either way. We may offer to try again at a new amount.</li>
+              <li><strong>It is on sale for 30 days</strong> from when you accept. If we have not sold it by then, it comes off the site and nothing is owed either way. We may offer to try again at a new amount.</li>
               <li><strong>We check in.</strong> Every couple of weeks we email to ask if you still have it. If two go unanswered, we take it off the site.</li>
-              <li><strong>You can change your mind.</strong> Withdraw it from Your items any time until someone buys it. There is no charge.</li>
+              <li><strong>You can change your mind.</strong> Withdraw it from Items in your account any time until someone buys it. There is no charge.</li>
             </ul>
           </section>
 
           <section className="flex flex-col gap-4">
             <h2 className={H2}>When it is bought</h2>
             <ul className={LIST}>
-              <li>We send you a prepaid label by email or WhatsApp. A courier collects the parcel from your door, <strong>usually within 48 hours</strong>. You never pay for postage.</li>
+              <li>We send you a prepaid label by email or WhatsApp. A courier collects the parcel from your door, <strong>usually within 48 to 72 hours</strong>. You never pay for postage.</li>
               <li><strong>Hand it over within 5 days.</strong> If it does not go, we cancel the order and it counts against your account.</li>
               <li><strong>Send the exact item in your photos.</strong> Once someone has bought it, it can no longer be withdrawn.</li>
             </ul>
@@ -102,6 +115,7 @@ export function SellerPolicy() {
             <p>Email <a href="mailto:contact@zarketplace.com" className="font-bold text-black underline">contact@zarketplace.com</a> or WhatsApp <a href="https://wa.me/918505927538" target="_blank" rel="noreferrer" className="font-bold text-black underline">8505-ZARKET</a>.</p>
           </section>
         </div>
+
       </motion.div>
     </div>
   );

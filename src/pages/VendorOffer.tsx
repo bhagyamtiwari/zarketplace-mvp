@@ -36,6 +36,7 @@ import {
   AGREEMENT_CLAUSES, type VendorOffer, type AcceptanceDetails,
 } from '../lib/acquisition';
 
+import { ErrorText } from '../components/ErrorText';
 const CONTACT_EMAIL = 'contact@zarketplace.com';
 const WHATSAPP_URL = 'https://wa.me/918505927538';
 
@@ -295,7 +296,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="shell-form pt-24 sm:pt-32 pb-16 sm:pb-20">
       <Link to="/account/items" className="inline-flex items-center gap-2 text-sm font-medium text-black hover:underline underline-offset-4 mb-10">
-        <ArrowLeft className="h-4 w-4" /> Your items
+        <ArrowLeft className="h-4 w-4" /> Items
       </Link>
       <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
         {children}
@@ -671,11 +672,11 @@ export function AgreementScreen({
             <>We pay you <strong>{formatCurrency(amount)}</strong> by UPI once it reaches our hub and matches your photos. The amount does not change.</>,
             'We set the price we sell it at, and we may reduce it. What we pay you stays the same.',
             'Until someone buys it, keep it packed and unworn, and do not sell it anywhere else.',
-            'When it is bought, we send you a free prepaid label by email or WhatsApp, and a courier collects it from your door, usually within 48 hours.',
+            'When it is bought, we send you a free prepaid label by email or WhatsApp, and a courier collects it from your door, usually within 48 to 72 hours.',
             <>Hand it over within <strong>5 days</strong> of the sale.</>,
             'Counterfeits and replicas are refused and not paid for.',
             'If we have not sold it within 30 days, the offer ends and nothing is owed either way.',
-            'You can withdraw it from Your items any time before someone buys it.',
+            'You can withdraw it from Items in your account any time before someone buys it.',
           ]} />
           <p className="text-sm">
             The full terms are on <Link to="/how-it-works" className={cn(ui.link, 'font-bold')}>How selling works</Link>.
@@ -786,7 +787,7 @@ export function Accepted({ item, amount, paidTo, justNow }: {
           ))}
         </ol>
         <p className="border-t border-black/10 pt-6 text-sm leading-relaxed">
-          <span className="font-bold">Changed your mind?</span> Withdraw it from Your items any time before someone buys it.
+          <span className="font-bold">Changed your mind?</span> Withdraw it from Items in your account any time before someone buys it.
         </p>
       </section>
 
@@ -909,6 +910,7 @@ function ImprovePanel({ listingId, submitting, onResubmit }: {
   listingId: string; submitting: boolean; onResubmit: () => void;
 }) {
   const { user } = useAuth();
+  const uid = React.useId();
   const [open, setOpen] = React.useState(false);
   const [description, setDescription] = React.useState('');
   const [loaded, setLoaded] = React.useState(false);
@@ -982,10 +984,11 @@ function ImprovePanel({ listingId, submitting, onResubmit }: {
   return (
     <div className="flex flex-col gap-10 border-t border-black/10 pt-12">
       <div className="flex flex-col gap-3">
-        <label className={ui.label}>
+        <label htmlFor={`${uid}-photos`} className={ui.label}>
           Add photos
         </label>
         <input
+          id={`${uid}-photos`}
           type="file" accept="image/*" multiple
           onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
           className="text-sm file:mr-4 file:border file:border-black file:bg-white file:px-5 file:py-3 file:text-[11px] file:font-black file:uppercase file:tracking-[0.2em] hover:file:bg-black hover:file:text-white file:transition-colors"
@@ -998,10 +1001,11 @@ function ImprovePanel({ listingId, submitting, onResubmit }: {
       </div>
 
       <div className="flex flex-col gap-3">
-        <label className={ui.label}>
+        <label htmlFor={`${uid}-description`} className={ui.label}>
           Description
         </label>
         <textarea
+          id={`${uid}-description`}
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           rows={5}
@@ -1011,7 +1015,7 @@ function ImprovePanel({ listingId, submitting, onResubmit }: {
       </div>
 
       {saveError && (
-        <p className={ui.error}>{saveError}</p>
+        <ErrorText>{saveError}</ErrorText>
       )}
 
       <div className="flex flex-col sm:flex-row gap-4">

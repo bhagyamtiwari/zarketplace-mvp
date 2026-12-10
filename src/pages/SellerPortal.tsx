@@ -41,6 +41,7 @@ import {
 } from '../lib/acquisition';
 import { Loading } from '../components/Loading';
 
+import { ErrorText } from '../components/ErrorText';
 const splog = log('seller');
 
 export type PortalTab = 'listings' | 'tools';
@@ -224,7 +225,7 @@ export function VendorPortalView({ view = 'items', tab, onTab, listings, offers,
   if (view === 'payouts') {
     return (
       <AccountLayout tab="payouts">
-        {error && <p className={ui.error}>{error}</p>}
+        {error && <ErrorText>{error}</ErrorText>}
         {loading ? <Loading className="h-64" /> : <PayoutsView listings={listings} offers={offers} statusOf={statusOf} />}
       </AccountLayout>
     );
@@ -236,7 +237,7 @@ export function VendorPortalView({ view = 'items', tab, onTab, listings, offers,
         {/* Sending another item is the thing to do most often from here, so
             it is the one button on the page, beside the item tabs. */}
         <div className="flex flex-wrap items-center justify-between gap-4">
-        <nav className="flex items-center gap-6" aria-label="Your items">
+        <nav className="flex items-center gap-6" aria-label="Items">
           <TabButton active={tab === 'listings'} onClick={() => onTab('listings')}>
             Items{listings.length > 0 ? ` (${listings.length})` : ''}
           </TabButton>
@@ -245,7 +246,7 @@ export function VendorPortalView({ view = 'items', tab, onTab, listings, offers,
           <Link to="/sell" className={cn(ui.btnPrimary, 'shrink-0')}>Sell another item</Link>
         </div>
 
-        {error && <p className={ui.error}>{error}</p>}
+        {error && <ErrorText>{error}</ErrorText>}
 
         {loading ? (
           <Loading className="h-64" />
@@ -273,7 +274,7 @@ export function VendorPortalView({ view = 'items', tab, onTab, listings, offers,
                             disabled={deletingId === l.id}
                             className={cn(ui.link, 'press disabled:opacity-50')}
                           >
-                            {deletingId === l.id ? 'Deleting' : 'Delete'}
+                            {deletingId === l.id ? 'Withdrawing' : 'Withdraw'}
                           </button>
                         )}
                       </ItemRow>
@@ -459,7 +460,7 @@ export function ShipNowCard({ listing, offer, shipment, onChanged }: {
             <>Look out for your prepaid label by email or WhatsApp.</>
           )}
         </Step>
-        <Step n={3}>A courier collects it from your door, usually within 48 hours.</Step>
+        <Step n={3}>A courier collects it from your door, usually within 48 to 72 hours.</Step>
       </ol>
 
       {payout && (
@@ -574,7 +575,7 @@ function NeedsYou({ rows, offers, statusOf, onDelete, deletingId }: {
                     disabled={deletingId === l.id}
                     className={cn(ui.link, 'press disabled:opacity-50')}
                   >
-                    {deletingId === l.id ? 'Deleting' : 'Delete'}
+                    {deletingId === l.id ? 'Withdrawing' : 'Withdraw'}
                   </button>
                 )}
               </ItemRow>
@@ -816,6 +817,36 @@ const FILTERS: Array<{ key: 'all' | PayoutGroup; label: string }> = [
 const GROUP_ORDER: PayoutGroup[] = ['offers', 'on_its_way', 'on_sale', 'paid', 'reviewing', 'ended'];
 
 /**
+ * The UPI ID a payout goes to, and the way to Profile to set or change it.
+ * Loud when there is nothing on file, because an accepted offer with no UPI
+ * on it is a payout we cannot make.
+ */
+function PayoutDestination({ upi, locked }: { upi: string | null; locked: boolean }) {
+  const missing = !upi;
+  return (
+    <Link
+      to="/account/profile"
+      className={cn(
+        'flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border px-4 py-3.5 transition-colors',
+        missing ? 'border-black bg-amber-100 hover:bg-amber-200' : 'border-black/15 hover:border-black',
+      )}
+    >
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-[11px] font-black uppercase tracking-[0.2em] text-black/50">Payout details</span>
+        <span className="truncate text-sm">
+          {missing
+            ? 'No UPI ID on file. We need one before we can pay you.'
+            : <>Payouts go to <span className="font-bold">{upi}</span></>}
+        </span>
+      </span>
+      <span className="shrink-0 text-sm font-bold underline underline-offset-4">
+        {missing ? 'Add payout details' : locked ? 'View in Profile' : 'Change'}
+      </span>
+    </Link>
+  );
+}
+
+/**
  * Your payouts: everything we are paying you, and where each item stands.
  * The headline is the money in play (on sale plus sold), counted up, with a
  * bar of how much of it is already secured. Then every item, filterable,
@@ -828,6 +859,7 @@ function PayoutsView({ listings, offers, statusOf }: {
   offers: Map<string, VendorOffer>;
   statusOf: (l: Listing) => VendorStatusView;
 }) {
+  const { profile } = useAuth();
   const t = totalsOf(listings, offers, statusOf);
   const estimate = t.onSale + t.onItsWay;
   const shown = useCountUp(estimate);
@@ -908,6 +940,12 @@ function PayoutsView({ listings, offers, statusOf }: {
           )}
         </div>
       </section>
+
+      {/* Where the money actually goes, and the way to set it. This page
+          said "sent to your UPI ID" three times and never said which one,
+          or where to put one if we do not have it. The details live in
+          Profile and there was nothing here pointing at that. */}
+      <PayoutDestination upi={profile?.default_upi_vpa ?? null} locked={!!profile?.payout_locked_at} />
 
       <dl className="grid grid-cols-1 gap-px border border-black/10 bg-black/10 sm:grid-cols-3">
         <Stat label="On its way to you" amount={t.onItsWay} note="Sold. Paid once it reaches us and passes our check." />
