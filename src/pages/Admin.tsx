@@ -33,6 +33,7 @@ import { ListingEditor } from '../components/admin/ListingEditor';
 import { DiscountCodes } from '../components/admin/DiscountCodes';
 import { SiteErrors } from '../components/admin/SiteErrors';
 import { OwnStock } from '../components/admin/OwnStock';
+import { SupportQueue } from '../components/admin/SupportQueue';
 import { REJECTION_REASONS_FIXABLE, REJECTION_REASONS_FINAL, isFinalRejection } from '../lib/acquisition';
 import { panOutstanding, type PanStanding } from '../lib/pan';
 import { Loading } from '../components/Loading';
@@ -68,7 +69,7 @@ interface EmailLogRow {
 /** A vendor's payout identity: where the money goes, and whether we may send it. */
 type VendorPay = PanStanding & { upi_vpa: string | null };
 
-type LeafKind = 'overview' | 'orders' | 'listings' | 'payouts' | 'users' | 'emails' | 'audit' | 'settings' | 'discounts' | 'errors' | 'ownstock';
+type LeafKind = 'overview' | 'orders' | 'listings' | 'payouts' | 'users' | 'emails' | 'audit' | 'settings' | 'discounts' | 'errors' | 'ownstock' | 'support';
 
 interface Leaf {
   key: string;
@@ -211,6 +212,7 @@ const NAV: Section[] = [
       user: (u, c) => c.buyerIds.has(u.id) },
     { key: 'u_flagged', slug: 'flagged', label: 'Flagged', kind: 'users', hideWhenEmpty: true, hint: 'Accounts to keep an eye on.', user: (u) => u.is_flagged },
     { key: 'u_banned', slug: 'banned', label: 'Banned', kind: 'users', hideWhenEmpty: true, hint: 'Accounts that cannot buy or sell.', user: (u) => u.is_banned },
+    { key: 'sup_inbox', slug: 'messages', label: 'Messages', kind: 'support', hint: 'Mail people have sent us, longest wait first. Reply from your mail app, then mark it answered.' },
     { key: 'sys_errors', slug: 'site-errors', label: 'Site errors', kind: 'errors', hint: 'Errors visitors hit in their browser: crashes, pages that would not load, slow loads. Open one for the details.' },
     { key: 'sys_emails', slug: 'emails', label: 'Emails sent', kind: 'emails', hint: 'Every email the site has sent, newest first.' },
     { key: 'sys_audit', slug: 'change-log', label: 'Change log', kind: 'audit', hint: 'Every change an admin has made, and who made it.' },
@@ -251,6 +253,7 @@ function Console() {
   const [vendorPay, setVendorPay] = React.useState<Map<string, VendorPay>>(new Map());
   const [acqByListing, setAcqByListing] = React.useState<Map<string, AcqRow>>(new Map());
   const [refundsOverdue, setRefundsOverdue] = React.useState(0);
+  const [messagesWaiting, setMessagesWaiting] = React.useState(0);
   const [users, setUsers] = React.useState<AdminUser[]>([]);
   const [emails, setEmails] = React.useState<EmailLogRow[]>([]);
   const [audit, setAudit] = React.useState<AuditEntry[]>([]);
@@ -294,6 +297,15 @@ function Console() {
       setAcqByListing(new Map(
         ((acqRows as AcqRow[]) ?? []).map((a) => [a.listing_id, a]),
       ));
+      // Head only: the Today list needs the number, and the screen itself
+      // fetches the rows when someone opens it. A message nobody is told
+      // about is the thing this queue exists to stop, so the count belongs
+      // on the first screen rather than behind a tab in More.
+      const { count: waitingCount } = await supabase
+        .from('support_tickets')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'open');
+      setMessagesWaiting(waitingCount ?? 0);
       const { data: pr } = await supabase.from('pending_refunds').select('hours_pending');
       setRefundsOverdue(((pr as Array<{ hours_pending: number }>) ?? []).filter((x) => x.hours_pending >= 24).length);
       const { data: v } = await supabase.from('vendors').select('id, upi_vpa, pan, pan_required_at');
@@ -466,7 +478,7 @@ function Console() {
               ) : (
                 <LeafView
                   leaf={leaf} orders={orders} listings={listings} acqByListing={acqByListing} payouts={payouts} users={users}
-                  vendorPay={vendorPay} refundsOverdue={refundsOverdue}
+                  vendorPay={vendorPay} refundsOverdue={refundsOverdue} messagesWaiting={messagesWaiting}
                   emails={emails} audit={audit} userCtx={userCtx}
                   onOpenOrder={(id) => setDrawer({ type: 'order', id })}
                   onOpenListing={(id) => setDrawer({ type: 'listing', id })}
@@ -536,14 +548,14 @@ function GlobalSearch({ orders, listings, users, onOpenOrder, onOpenListing }: {
 // Views
 // ---------------------------------------------------------------------------
 
-function LeafView({ leaf, orders, listings, acqByListing, payouts, users, vendorPay, refundsOverdue, emails, audit, userCtx, onOpenOrder, onOpenListing, onOpenLeaf }: {
+function LeafView({ leaf, orders, listings, acqByListing, payouts, users, vendorPay, refundsOverdue, messagesWaiting, emails, audit, userCtx, onOpenOrder, onOpenListing, onOpenLeaf }: {
   leaf: Leaf; orders: Order[]; listings: Listing[]; acqByListing: Map<string, AcqRow>;
   payouts: VendorPayout[]; users: AdminUser[];
-  vendorPay: Map<string, VendorPay>; refundsOverdue: number;
+  vendorPay: Map<string, VendorPay>; refundsOverdue: number; messagesWaiting: number;
   emails: EmailLogRow[]; audit: AuditEntry[]; userCtx: UserCtx;
   onOpenOrder: (id: string) => void; onOpenListing: (id: string) => void; onOpenLeaf: (key: string) => void;
 }) {
-  if (leaf.kind === 'overview') return <OverviewView orders={orders} listings={listings} acqByListing={acqByListing} payouts={payouts} refundsOverdue={refundsOverdue} onOpenLeaf={onOpenLeaf} />;
+  if (leaf.kind === 'overview') return <OverviewView orders={orders} listings={listings} acqByListing={acqByListing} payouts={payouts} refundsOverdue={refundsOverdue} messagesWaiting={messagesWaiting} onOpenLeaf={onOpenLeaf} />;
   if (leaf.kind === 'orders') return <OrdersView rows={orders.filter(leaf.order ?? (() => true))} onOpen={onOpenOrder} />;
   if (leaf.kind === 'listings') return <ListingsView rows={listings.filter((l) => (leaf.listing ?? (() => true))(l, acqByListing.get(l.id)))} acqByListing={acqByListing} orders={orders} onOpen={onOpenListing} />;
   if (leaf.kind === 'payouts') return <PayoutsView rows={payouts.filter(leaf.payout ?? (() => true))} listings={listings} vendorPay={vendorPay} />;
@@ -554,6 +566,7 @@ function LeafView({ leaf, orders, listings, acqByListing, payouts, users, vendor
   if (leaf.kind === 'discounts') return <DiscountCodes />;
   if (leaf.kind === 'errors') return <SiteErrors />;
   if (leaf.kind === 'ownstock') return <OwnStock />;
+  if (leaf.kind === 'support') return <SupportQueue />;
   return null;
 }
 
@@ -565,9 +578,10 @@ function Th({ children, right }: { children: React.ReactNode; right?: boolean })
   return <th className={cn('py-3 px-3 text-[11px] font-black uppercase tracking-widest ink-mid', right && 'text-right')}>{children}</th>;
 }
 
-function OverviewView({ orders, listings, acqByListing, payouts, refundsOverdue, onOpenLeaf }: {
+function OverviewView({ orders, listings, acqByListing, payouts, refundsOverdue, messagesWaiting, onOpenLeaf }: {
   orders: Order[]; listings: Listing[]; acqByListing: Map<string, AcqRow>;
-  payouts: VendorPayout[]; refundsOverdue: number; onOpenLeaf: (key: string) => void;
+  payouts: VendorPayout[]; refundsOverdue: number; messagesWaiting: number;
+  onOpenLeaf: (key: string) => void;
 }) {
   const needsOffer = listings.filter((l) => needsApproval(l, acqByListing.get(l.id)));
   // Past the 24 hours the submit screen promises. Time starts from when it
@@ -581,6 +595,9 @@ function OverviewView({ orders, listings, acqByListing, payouts, refundsOverdue,
   // In the order they should be done: money and promises owed to people first.
   const todo: Array<{ key: string; count: number; label: string; urgent?: boolean }> = [
     { key: 'o_claims', count: orders.filter((o) => o.claim_open).length, label: 'buyer claims to resolve', urgent: true },
+    // Someone wrote in and is waiting on a person. Urgent by nature: the
+    // acknowledgement bought a day, it did not answer anything.
+    { key: 'sup_inbox', count: messagesWaiting, label: messagesWaiting === 1 ? 'message to answer' : 'messages to answer', urgent: true },
     { key: 'l_triage', count: needsOffer.length, label: 'items need approval', urgent: triageOverdue > 0 },
     { key: 'o_to_ship', count: orders.filter((o) => o.status === 'paid').length, label: 'orders to ship' },
     { key: 'o_in_transit', count: orders.filter((o) => o.status === 'shipped').length, label: 'shipped orders to mark delivered' },
